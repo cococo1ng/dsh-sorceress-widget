@@ -1,11 +1,11 @@
 # 发布记录：npm / GitHub / SkillHub
 
-> 状态（2026-11-21）
+> 状态（2026-12-01 22:10）
 >
 > | 平台 | 版本 | 状态 |
 > |---|---|---|
-> | **GitHub** | commit `beb6d6d` | ✅ 已推送；About 描述与 10 个 topics 已更新 |
-> | **npm** | `0.59.0`（latest） | ✅ 已发布（11.2 MB 解包 / 236 文件） |
+> | **GitHub** | commit `4bd7f59` / tag `v0.59.1` | ✅ 已推送（main + tag）；Release `v0.59.1` 已建 |
+> | **npm** | `0.59.0`（latest） | ⚠️ `0.59.1` **没发出去**：账号被设成「2FA required」，只认 **granular token + Bypass 2FA**；`npm login --auth-type=web` 拿到的登录 token 与邮件 OTP 都换不到发布权（403）。见 §三「2026-12-01 实测」 |
 > | **SkillHub · Skill** | `1.0.3` | ✅ 已上传，`skillId=327398`，状态「安全审核中」 |
 > | **SkillHub · Plugin 广场** | v0.56.0（旧） | ⏳ 自动索引，等它下一轮抓取 |
 >
@@ -164,6 +164,15 @@ npm publish --access public --registry=https://registry.npmjs.org/
   # → {"ok":true,"logId":"..."}
   ```
   DSH 的 dsh-market 用的就是 profile 里的镜像源，所以**插件市场显示旧版本通常就是镜像没同步**。
+
+### 2026-12-01 实测：三条新坑（0.59.1 没发出去）
+
+1. **`npm publish plugin` 会被当成包名**（npm 12）：位置参数按 **package spec** 解析，不是目录 → 它去注册表查了个叫 `plugin` 的包（0.3.3）并报「不能覆盖已发布版本」。**必须 `cd plugin` 再 `npm publish`**。
+2. **`npm login --auth-type=web` 的登录 token 发不了包**：登录成功（`npm whoami` 正常），`npm publish` 仍 403 —— 登录态 token 不带 bypass-2FA 权限，只能读。
+3. **`--otp <邮件验证码>` 也压不过 403**：邮件 OTP 只用于登录校验，发布要求的「granular token + Bypass 2FA」是另一套。
+
+**结论：`dsh-sorceress-widget@0.59.1` 发布唯一可行路径** = 网页上建 granular token（Read and write + All packages + **勾 Bypass 2FA** + 7 天），塞进临时 `.npmrc` 后 `cd plugin && npm publish`。网页 `/settings/<user>/tokens/new` 会要求**重输账号密码**（sudo 模式），这一步只能账号持有人自己做。
+- 登录时的 OTP 走邮件（`m**********@gmail.com`），CLI 的 web 登录要配合浏览器完成，别只留一行 `npm login` 在后台等。
 
 ---
 
