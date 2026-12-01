@@ -13,6 +13,33 @@
 
 ---
 
+## 〇、发版前必读（2026-12-01 复盘后加）
+
+**先跑体检，再碰任何平台：**
+
+```powershell
+pwsh -NoProfile -File scripts\publish-preflight.ps1
+```
+
+查 7 项：版本三处一致 / CHANGELOG 顶部 / 双份文件与 docs / 明文凭据残留 / npm 登录态 / SkillHub 双版本 / 审计三套。红项必修，黄项心里有数。
+
+**三条既定事实（2026-12-01 实测，别按旧记忆操作）：**
+
+| 平台 | 事实 | 唯一正确动作 |
+|---|---|---|
+| npm | `npm publish <目录>` 的位置参数会被 npm 12 当**包名** | `cd plugin` 后 `npm publish --access public --registry=https://registry.npmjs.org --userconfig <临时npmrc>` |
+| npm | 这个包是「2FA required」，登录 token 与邮件 OTP 都发不出去 | 网页建 **granular token**（Read and write + All packages + **勾 Bypass 2FA**），发完立刻删 |
+| SkillHub | 本机 **没有** `skillhub` CLI 了；`/login` 路由 404 | 看板点「登录 / 注册」→ 微信扫码 → 浏览器上传 zip（`scripts/ego/skillhub-skill.mjs`） |
+
+**两条纪律（比技术重要）：**
+
+1. **碰凭据先问主人** —— 账号密码、邮箱验证码、API key，一律不自己取、不自己填。
+2. **登录态/环境不确定就先问一句**，别开多个浏览器窗口挨个探。
+
+完整复盘：`docs/发布复盘-2026-12-01-三平台.md`
+
+---
+
 ## 一、平台认知（先看这里，别猜）
 
 SkillHub 有**两套互不相通的东西**，名字很像，入口不同：
