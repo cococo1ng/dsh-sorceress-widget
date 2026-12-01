@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const P = (p) => path.join(ROOT, p)
 const read = (p) => fs.readFileSync(P(p), 'utf8')
 const exists = (p) => fs.existsSync(P(p))

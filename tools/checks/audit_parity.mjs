@@ -2,9 +2,10 @@
 // 同一颗种子、同一牌阵，两边必须逐字段一致：牌序 / 正逆 / 位置标签 / 牌义 / 组合结论 / 富解读
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createEngine, SPREAD_KEYS, richReading, readingSummary, combineSpread } from '../../plugin/srs-engine.mjs'
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const readJson = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', n), 'utf8'))
 
 function loadClient() {

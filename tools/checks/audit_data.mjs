@@ -1,8 +1,9 @@
 // 数据层审计：牌堆结构、牌义可解析性、富解读、图片资源
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'))
 
 const deck = readJson('data/deck.json')

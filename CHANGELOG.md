@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.59.1 — 2026-12-01
+
+**修掉 `gesture` 里的未定义变量，恢复发呆小动作的定时器；顺带让审计脚本能在非 Windows 机器上跑。**
+
+- **小动作定时器停摆（真 bug）**：`src/client.template.js` 的 `gesture()` 里残留一行 `setPose(pick)`，`pick` 从未声明；回调每执行一次就抛 `ReferenceError`，后面的 `setTimeout(gesture, …)` 永远排不上，挂件启动约 1 分钟后小动作彻底停止、控制台持续报错。删掉这行，保留有效的 `setPose(pickAvoiding(...))`。
+- **审计脚本路径写死**：`tools/checks/` 下 11 个脚本把仓库根写死为 `E:/UserData/…`，CI 与非 Windows 机器上直接 `ENOENT`；改为按脚本自身位置推导 `ROOT`。`audit_hepan.mjs` 的 `file:///` 拼接改为 `pathToFileURL`，Linux 下也能加载同级仓库。
+- **审计用例月初必挂**：`audit_text.mjs` 的回顾统计以「今天」为基准往前推 4 天，每月 1 号会跨到上个月，断言只剩 1 条；基准改为当月 15 日。
+
 ## 0.59.0 — 2026-11-21
 
 **婚配重写（对齐「窥探天机」的合盘口径）+ 插件元信息修复 + 关于页与文档同步。**

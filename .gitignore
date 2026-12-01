@@ -5,3 +5,5 @@ _tmp*
 node_modules/
 *.bak*
 .DS_Store
+
+_sync/

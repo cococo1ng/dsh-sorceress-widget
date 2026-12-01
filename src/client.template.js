@@ -3136,7 +3136,6 @@ window.__ModuleLoader__.load({
           if (calm() && Date.now() >= specialUntilRef.current && !pinnedRef.current) {
             // 从池里随机挑一张，且避开当前基线（避免「换了等于没换」）
             setPose(pickAvoiding(IDLE_POSES, cfgPoseRef.current));
-            setPose(pick);
             if (talkMode !== 'quiet') sayIdle(pickLine(cfg, 'idle'));
             window.clearTimeout(poseIdleRef.current);
             poseIdleRef.current = window.setTimeout(toIdle, 4200 + Math.random() * 2600);

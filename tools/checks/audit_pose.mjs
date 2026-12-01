@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const readJson = (n) => JSON.parse(fs.readFileSync(ROOT + '/data/' + n, 'utf8'))
 
 function loadClient() {

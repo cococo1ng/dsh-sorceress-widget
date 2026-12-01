@@ -5,8 +5,9 @@
 // 用法：node tools/checks/gen-about-preview.mjs
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const src = fs.readFileSync(path.join(ROOT, 'src/client.template.js'), 'utf8')
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugin/package.json'), 'utf8'))
 

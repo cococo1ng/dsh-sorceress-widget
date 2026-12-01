@@ -1,9 +1,10 @@
 // 文案生成层审计：每位读法 / 牌义详略 / 牌卡元信息 / 穿搭 / 回顾
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createEngine, SPREAD_KEYS, POS_GUIDE } from '../../plugin/srs-engine.mjs'
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const readJson = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', n), 'utf8'))
 
 function loadClient() {
@@ -151,9 +152,11 @@ ok('12 星座穿搭 1–3 项且主色=幸运色', wearBad.length === 0, wearBad
 const rvEmpty = C.reviewOf([])
 ok('空历史回顾不崩', rvEmpty && rvEmpty.total === 0, rvEmpty && rvEmpty.total)
 const now = new Date()
+// 基准取当月 15 日：月初（1 号）往回推 4 天会跨到上个月，回顾的「本月」只剩 1 条，审计必挂
+const base = new Date(now.getFullYear(), now.getMonth(), 15, 12, 0, 0).getTime()
 const fakeHist = []
 for (let i = 0; i < 5; i += 1) {
-  fakeHist.push({ t: now.getTime() - i * 86400000, id: 'major-00', name: '愚者', numeral: '0', reversed: false, spread: i % 2 ? 'three' : 'one' })
+  fakeHist.push({ t: base - i * 86400000, id: 'major-00', name: '愚者', numeral: '0', reversed: false, spread: i % 2 ? 'three' : 'one' })
 }
 const rv = C.reviewOf(fakeHist)
 ok('回顾统计总次数', rv && rv.total === 5, rv && rv.total)

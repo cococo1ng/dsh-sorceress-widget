@@ -8,17 +8,18 @@
 //   明细层        属相 / 天干五合 / 十神 / 纳音 → 必须完全相同
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 // 「窥探天机」是同级仓库；没装就跳过对拍（不阻塞本仓库的验证链）。
-const KITAN = 'E:/UserData/dsh-workspace/dsh-kuitan-tianji/engine/hepan.js'
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const KITAN = path.resolve(ROOT, '..', '..', 'dsh-kuitan-tianji', 'engine', 'hepan.js')
 let buildHepan = null
 if (fs.existsSync(KITAN)) {
-  ({ buildHepan } = await import('file:///' + KITAN))
+  ({ buildHepan } = await import(pathToFileURL(KITAN).href))
 } else {
   console.log('合婚对拍：跳过（未找到 dsh-kuitan-tianji）')
   process.exit(0)
 }
 
-const ROOT = 'E:/UserData/dsh-workspace/_tools/sorceress-widget'
 const readJson = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', n), 'utf8'))
 
 function loadClient() {
