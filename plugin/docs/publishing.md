@@ -1,11 +1,11 @@
 # 发布记录：npm / GitHub / SkillHub
 
-> 状态（2026-12-01 22:10）
+> 状态（2026-12-01 22:20）
 >
 > | 平台 | 版本 | 状态 |
 > |---|---|---|
-> | **GitHub** | commit `4bd7f59` / tag `v0.59.1` | ✅ 已推送（main + tag）；Release `v0.59.1` 已建 |
-> | **npm** | `0.59.0`（latest） | ⚠️ `0.59.1` **没发出去**：账号被设成「2FA required」，只认 **granular token + Bypass 2FA**；`npm login --auth-type=web` 拿到的登录 token 与邮件 OTP 都换不到发布权（403）。见 §三「2026-12-01 实测」 |
+> | **GitHub** | 代码提交 `4bd7f59` / tag `v0.59.1` | ✅ 已推送（main + tag）；Release `v0.59.1` 已建 |
+> | **npm** | `0.59.1` | ✅ 已发布（236 文件 / 10.7 MB 打包 / 11.8 MB 解包；`+ dsh-sorceress-widget@0.59.1`）。发布用的是 **granular token + Bypass 2FA**（`dsh-publish-20261201`），2026-12-01 22:24 已在 Access Tokens 页删除 |
 > | **SkillHub · Skill** | `1.0.3` | ✅ 已上传，`skillId=327398`，状态「安全审核中」 |
 > | **SkillHub · Plugin 广场** | v0.56.0（旧） | ⏳ 自动索引，等它下一轮抓取 |
 >
@@ -171,7 +171,7 @@ npm publish --access public --registry=https://registry.npmjs.org/
 2. **`npm login --auth-type=web` 的登录 token 发不了包**：登录成功（`npm whoami` 正常），`npm publish` 仍 403 —— 登录态 token 不带 bypass-2FA 权限，只能读。
 3. **`--otp <邮件验证码>` 也压不过 403**：邮件 OTP 只用于登录校验，发布要求的「granular token + Bypass 2FA」是另一套。
 
-**结论：`dsh-sorceress-widget@0.59.1` 发布唯一可行路径** = 网页上建 granular token（Read and write + All packages + **勾 Bypass 2FA** + 7 天），塞进临时 `.npmrc` 后 `cd plugin && npm publish`。网页 `/settings/<user>/tokens/new` 会要求**重输账号密码**（sudo 模式），这一步只能账号持有人自己做。
+**可行路径（2026-12-01 已跑通）**：① `npm login --auth-type=web` 在后台跑着别停 → ② 浏览器打开它给的链接，邮件 OTP 登录 → ③ **登录成功后 sudo 窗口期打开** `/settings/<user>/tokens/new`，直接可建 granular token（Read and write + All packages + **勾 Bypass 2FA**）；④ 把 `npm_…` 写进临时 `.npmrc` → `cd plugin && npm publish` → ⑤ 发完在 Access Tokens 页把该 token 删掉。
 - 登录时的 OTP 走邮件（`m**********@gmail.com`），CLI 的 web 登录要配合浏览器完成，别只留一行 `npm login` 在后台等。
 
 ---
