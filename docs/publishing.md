@@ -1,12 +1,12 @@
 # 发布记录：npm / GitHub / SkillHub
 
-> 状态（2026-12-01 22:20）
+> 状态（2026-12-01 22:10）
 >
 > | 平台 | 版本 | 状态 |
 > |---|---|---|
 > | **GitHub** | 代码提交 `4bd7f59` / tag `v0.59.1` | ✅ 已推送（main + tag）；Release `v0.59.1` 已建 |
 > | **npm** | `0.59.1` | ✅ 已发布（236 文件 / 10.7 MB 打包 / 11.8 MB 解包；`+ dsh-sorceress-widget@0.59.1`）。发布用的是 **granular token + Bypass 2FA**（`dsh-publish-20261201`），2026-12-01 22:24 已在 Access Tokens 页删除 |
-> | **SkillHub · Skill** | `1.0.3` | ✅ 已上传，`skillId=327398`，状态「安全审核中」 |
+> | **SkillHub · Skill** | `1.0.4` | ✅ 已提交更新（2026-12-01 22:10，看板显示 **V 1.0.4 / 安全审核中**，`skillId=327398`）；走的是**浏览器上传 zip**（CLI 本机没装），脚本 `scripts/ego/skillhub-skill.mjs` + `_publish/publish-target.json` |
 > | **SkillHub · Plugin 广场** | v0.56.0（旧） | ⏳ 自动索引，等它下一轮抓取 |
 >
 > 三个平台的发布方式完全不同，见下。
@@ -129,6 +129,18 @@ skillhub publish <目录> --changelog "本次改了什么"
 
 ---
 
+### 2026-12-01 实测：本机没有 CLI 时怎么发
+
+`skillhub` CLI 在 `C:\Users\<你>\.local\bin\` 里**已经找不到**了（那台机器上曾装过）。可行路径是浏览器上传 zip：
+
+1. 打包（纯文本白名单，11 文件 / 121 KB）：
+   `SKILL.md`（frontmatter version 递增到 1.0.4）、`README.md`、`CHANGELOG.md`、`package.json`、`NOTICE.md`、`cordis.patch.yml`、`index.js`、`srs-engine.mjs`、`srs-tools.mjs`、`LICENSE.txt`、`LICENSE-ASSETS.txt`
+2. 丢进 `_publish/skillhub-cn-sorceress-widget-1.0.4.zip`，配置写 `_publish/publish-target.json`
+3. `ego-browser nodejs -e "await import('file:///E:/UserData/dsh-workspace/_tools/sorceress-widget/scripts/ego/skillhub-skill.mjs')"`
+   → 看板找 `slug: sorceress-widget` 卡片点「更新」→ 上传 zip → 填版本与变更说明 → 「更新 Skill」
+4. 结果：卡片变 **取消更新 / 安全审核中 / V 1.0.4**；审核通过前详情页仍是旧版本，属正常
+
+**前提：先登录。** skillhub.cn 没有 `/login` 路由（404），要点看板上的「登录 / 注册」走**微信扫码**；三个浏览器 profile（寒水烨 / 强 / 北岛君）默认都没登录态，别指望复用。
 ## 三、npm 发布
 
 ### 一次性准备（网页）
