@@ -1,12 +1,12 @@
 {
   "_comment": "ego 上传脚本（scripts/ego/skillhub-skill.mjs）读这份；改版本只需重跑打包并改这里",
-  "pluginVersion": "0.59.1",
-  "skillVersion": "1.0.4",
-  "pluginZip": "E:/UserData/dsh-workspace/_tools/sorceress-widget/_publish/dsh-sorceress-widget-0.59.1.zip",
-  "skillZip": "E:/UserData/dsh-workspace/_tools/sorceress-widget/_publish/skillhub-cn-sorceress-widget-1.0.4.zip",
+  "pluginVersion": "0.62.1",
+  "skillVersion": "1.0.5",
+  "pluginZip": "E:/UserData/dsh-workspace/_tools/sorceress-widget/_publish/dsh-sorceress-widget-0.62.1.zip",
+  "skillZip": "E:/UserData/dsh-workspace/_tools/sorceress-widget/_publish/skillhub-cn-sorceress-widget-1.0.5.zip",
   "skillMd": "E:/UserData/dsh-workspace/_tools/sorceress-widget/SKILL.md",
   "iconPng": "E:/UserData/dsh-workspace/_tools/sorceress-widget/plugin/icon.png",
-  "pluginNotes": "0.59.1 三处修复：小动作定时器约 1 分钟后停摆 / 审计脚本根路径写死 / audit_text 月初误挂",
-  "skillNotes": "同步插件 0.59.1：修复挂件小动作定时器（启动约 1 分钟后小动作停止、控制台报错）；安装与排障口径不变，仍对应 0.59.x 的「所问」必填与 13 张站姿轮转。",
+  "pluginNotes": "0.62.1 三处 bugfix：凯尔特全文送对话被截断（readBody 上限可传参）/ 生日跨时区差一天 / 建议段不足三条印 undefined；另修 test-engine stubs 补漏。",
+  "skillNotes": "同步插件 0.62.1：修复凯尔特十张全文送进对话被 8KB 截断、生日 YYYY-MM-DD 跨时区差一天、建议段不足三条印 undefined。安装与排障口径不变。",
   "repo": "cococo1ng/dsh-sorceress-widget"
 }

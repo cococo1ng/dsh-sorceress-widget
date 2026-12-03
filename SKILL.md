@@ -1,7 +1,7 @@
 ---
 slug: sorceress-widget
 displayName: 女巫 Sorceress · 塔罗挂件
-version: 1.0.4
+version: 1.0.5
 summary: 当用户想在 DeepSeek Harness 网页界面右下角安装、配置、使用或排查「女巫 Sorceress · 塔罗挂件」时使用。提供 7 种塔罗牌阵、今日星座运势、心情记录与许愿瓶、加密档案（四柱 / 周期 / 婚配）与计费账单；全本地运行，素材内联，零外部进程。
 license: MIT
 name: sorceress-widget
