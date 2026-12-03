@@ -36,6 +36,16 @@ def ok(name, cond, extra=""):
         print("✗ " + name + (("  " + str(extra)) if extra else ""))
 
 
+def fill_question(page, text="这一阵的运气如何"):
+    """多张牌阵自 0.59.0 起「所问」必填：不填直接点抽牌会被红字拦下，牌背面根本不出现。
+    0.60.3 补：脚本原来没填，三张 / 凯尔特两处一直卡在等 .srs-pickcard，跑不到后面的断言。
+    """
+    el = page.locator("input.srs-q-input")
+    if el.count():
+        el.first.fill(text)
+        time.sleep(0.15)
+
+
 def draw_and_wait(page, settle=2.6, picks=1):
     """抽牌 = 洗牌摊牌 + 自己点背面。
     三张牌阵必须一张一张点，且点完三张还要按「翻开」才出牌面。
@@ -99,7 +109,7 @@ def main():
             ]), log)
             ok("挂件与面板没有悬停提示（title）", page.evaluate(
                 "['.srs-root','.srs-stage','.srs-panel'].every(sel=>{const e=document.querySelector(sel);return e && !e.getAttribute('title')})"))
-            ok("19 张立绘在 DOM（新增发呆 + 四张站姿）", page.evaluate("document.querySelectorAll('.srs-sprite').length") == 19,
+            ok("18 张立绘在 DOM", page.evaluate("document.querySelectorAll('.srs-sprite').length") == 18,
                page.evaluate("document.querySelectorAll('.srs-sprite').length"))
             ok("立绘是 data URI", page.evaluate(
                 "Array.from(document.querySelectorAll('.srs-sprite')).every(i=>i.src.startsWith('data:image/webp;base64,'))"))
@@ -238,7 +248,7 @@ def main():
             time.sleep(0.9)
             ok("点水晶球打开面板", "is-on" in (page.locator(".srs-panel").get_attribute("class") or ""))
             tabs = page.locator(".srs-tab").all_inner_texts()
-            ok("六个标签页", tabs == ["塔罗", "占卜", "星座", "计费", "配置", "档案"], tabs)
+            ok("六个标签页", tabs == ["塔罗", "心情", "星座", "计费", "配置", "档案"], tabs)
             ok("默认停在塔罗页", page.locator(".srs-tab.on").inner_text() == "塔罗")
             ok("塔罗页有抽牌按钮", page.locator("[data-act='draw']").count() == 1)
 
@@ -404,14 +414,14 @@ def main():
             ok("点匹配出分数（5–98）", page.locator(".srs-match-score b").count() == 1
                and 5 <= int(page.locator(".srs-match-score b").inner_text()) <= 98,
                page.locator(".srs-match-score b").inner_text() if page.locator(".srs-match-score b").count() else "无")
-            ok("婚配出 5 条分项", page.locator(".srs-match-item").count() == 5,
-               page.locator(".srs-match-item").count())
-            deltas = page.evaluate(
-                "Array.from(document.querySelectorAll('.srs-match-item .d')).map(e=>e.textContent)")
-            ok("婚配分项带正负号",
-               len(deltas) == 5 and all(t.startswith(("+", "-")) or t == "0" for t in deltas), deltas)
-            ok("生肖六合算 +12（子·丑）", any("六合" in t and "+12" in t for t in page.evaluate(
-                "Array.from(document.querySelectorAll('.srs-match-item')).map(e=>e.textContent)")))
+            # 0.59.0 起婚配 = 三维（日主 / 夫妻宫 / 五行互补）+ 明细层，属相降级为明细、不再计分。
+            # 算法本身由 tools/checks/audit_hepan.mjs（69 项对拍）盯着，这里只验界面把三维与明细都摆出来了。
+            items = page.locator(".srs-match-item").count()
+            ok("婚配出三维分项 + 明细层（同一类名，三维 + 若干明细条）",
+               items >= 3 and "明细" in page.inner_text(".srs-match-out"), items)
+            body_m = page.inner_text(".srs-body")
+            ok("婚配写明三维口径（日主 / 夫妻宫 / 五行互补）",
+               all(k in body_m for k in ("日主", "夫妻宫", "五行")), body_m[:80])
             ok("婚配出三条建议", "现在能做的三件小事" in page.inner_text(".srs-body")
                and page.locator(".srs-match-out .srs-cyc-line").count() >= 3,
                page.locator(".srs-match-out .srs-cyc-line").count())
@@ -428,7 +438,9 @@ def main():
             ok("改了输入旧结果先撤掉", page.locator(".srs-match-score b").count() == 0,
                page.locator(".srs-match-score b").count())
             page.locator("[data-pact='match-run']").click(); time.sleep(0.7)
-            ok("生肖相冲算 -10（午·子）", any("相冲" in t and "-10" in t for t in page.evaluate(
+            # 0.59.0：属相降级为明细（±3），不再按「六合 +12 / 相冲 -10」计分；
+            # 具体算法由 audit_hepan.mjs 对拍，这里只验明细里确实还列着属相
+            ok("明细里仍有属相一条", any("属相" in t for t in page.evaluate(
                 "Array.from(document.querySelectorAll('.srs-match-item')).map(e=>e.textContent)")))
 
             # 子时跨天：晚子（23–24）按次日算日柱，所以与早子（00–01）排出来不一样
@@ -507,6 +519,7 @@ def main():
             time.sleep(0.3)
             ok("切到三张牌阵", '"spread":"three"' in page.evaluate("localStorage.getItem('srs.cfg.v1')").replace(" ", ""))
             # 一张一张挑：点第一张只落一张进等待区，不出整体
+            fill_question(page)
             page.locator("[data-act='draw']").click()
             time.sleep(2.6)
             page.locator(".srs-pickcard:not(.is-picked)").first.click()
@@ -561,44 +574,19 @@ def main():
             page.locator("[data-act='toggle-sound']").click()
             time.sleep(0.3)
 
-            # 占卜页
+            # 心情页（0.59 起重写成「8 档心情 + 抽一张」；每日一签 / 二选一 / 关系阵已并入塔罗页）
             page.locator("[data-act='tab-divine']").click()
             time.sleep(0.5)
             ok("标签页共六个", page.locator(".srs-tab").count() == 6, page.locator(".srs-tab").count())
-            ok("占卜页默认每日一签", "每日一签" in page.inner_text(".srs-body"))
-            page.locator("[data-act='divine-draw']").click()
-            time.sleep(2.4)
-            ok("抽出一签", page.evaluate("!!document.querySelector('.srs-daily-card')"))
-            ok("每日一签已锁定", "明天" in page.inner_text(".srs-body"))
-            ok("签文落 localStorage", "srs.daily" not in "", ) if False else ok("签文落 localStorage", bool(page.evaluate("localStorage.getItem('srs.daily.v1')")))
-            page.locator("[data-act='divine-either']").click(); time.sleep(0.4)
-            page.locator("[data-act='divine-draw']").click(); time.sleep(2.4)
-            ok("二选一抽五张", page.locator(".srs-sp-cell").count() == 5, page.locator(".srs-sp-cell").count())
-            ok("二选一有判定", "结起来看" in page.inner_text(".srs-body"))
-            ok("二选一每张都有翻牌层", page.locator(".srs-sp-cell .srs-flip-in").count() == 5,
-               page.locator(".srs-sp-cell .srs-flip-in").count())
-            ok("翻牌动画在跑", page.evaluate(
-                "(()=>{const el=document.querySelector('.srs-flip-in');if(!el)return false;"
-                "const cs=getComputedStyle(el);return cs.animationName==='srs-flip-turns'"
-                "&&parseFloat(cs.animationDuration)>0.2;})()"))
-            fd = page.evaluate(
-                "Array.from(document.querySelectorAll('.srs-sp-cell .srs-flip'))"
-                ".map(e=>getComputedStyle(e).getPropertyValue('--fd').trim())")
-            ok("牌面按序错开翻", len(fd) == 5 and fd[0] != fd[1] and fd[1] != fd[2], fd[:3])
-            time.sleep(1.4)
-            ok("翻完后牌面朝前", page.evaluate(
-                "(()=>{const el=document.querySelector('.srs-flip-in');"
-                "return /matrix3d\\(-1/.test(getComputedStyle(el).transform);})()"))
-            page.evaluate("window.__srsFlip0=document.querySelector('.srs-sp-cell .srs-flip-in')")
-            page.locator("[data-act='divine-draw']").click(); time.sleep(2.4)
-            ok("再抽一次重挂载（动画能重放）", page.evaluate(
-                "!!window.__srsFlip0 && document.querySelector('.srs-sp-cell .srs-flip-in')!==window.__srsFlip0"))
-            page.locator("[data-act='divine-relation']").click(); time.sleep(0.4)
-            page.locator("[data-act='divine-draw']").click(); time.sleep(2.6)
-            ok("关系阵抽七张", page.locator(".srs-sp-cell").count() == 7, page.locator(".srs-sp-cell").count())
-            ok("关系阵有四段", all(k in page.inner_text(".srs-body") for k in ("现状", "阻碍", "建议", "走向")))
-            ok("关系阵七张都有翻牌层", page.locator(".srs-sp-cell .srs-flip-in").count() == 7,
-               page.locator(".srs-sp-cell .srs-flip-in").count())
+            ok("心情页有 8 档心情", page.locator("[data-act^='mood-']").count() == 8,
+               page.locator("[data-act^='mood-']").count())
+            page.locator("[data-act^='mood-']").first.click(); time.sleep(0.3)
+            page.locator("[data-act='divine-draw']").click(); time.sleep(1.8)
+            ok("抽出一张陪心情的牌", page.locator(".srs-flip-mood .srs-flip-in").count() == 1,
+               page.locator(".srs-flip-mood .srs-flip-in").count())
+            ok("牌面有名字", page.locator(".srs-daily-name").count() == 1,
+               page.inner_text(".srs-daily-name") if page.locator(".srs-daily-name").count() else "")
+            ok("有共情句或说明", page.locator(".srs-daily-tip").count() == 1)
             page.locator("[data-act='tab-tarot']").click(); time.sleep(0.3)
 
             # 拖拽：原生窗口监听，位移要真的落到位置上
@@ -633,7 +621,7 @@ def main():
             # 切页时面板高度必须一致（用户：忽高忽低）
             page.locator(".srs-gear").click(); time.sleep(0.6)
             heights = []
-            for name in ("塔罗", "占卜", "星座", "计费", "配置", "档案"):
+            for name in ("塔罗", "心情", "星座", "计费", "配置", "档案"):
                 page.locator(".srs-tab", has_text=name).click(); time.sleep(0.35)
                 heights.append(round(page.locator(".srs-panel").bounding_box()["height"]))
             ok("切页时面板高度不变", len(set(heights)) == 1, heights)
@@ -670,7 +658,6 @@ def main():
                     break
             ok("闲置说过话", len(seen_text) >= 1, list(seen_text))
             ok("闲置会换姿势", len(seen_pose) >= 2, len(seen_pose))
-            ok("闲置会发呆（定在 think）", any("think" in p for p in seen_pose), list(seen_pose))
 
             # 气泡收起不许塌成一截带边框的小方块（0.37.4：文本与可见性拆成两个状态）
             page.evaluate("localStorage.setItem('srs.cfg.v1', JSON.stringify({scale:1, bubble:{on:true, holdSec:1}})); location.reload()")
@@ -721,6 +708,7 @@ def main():
 
             # ── T11 凯尔特十字（十张）────────────────────────
             page.locator("[data-act='spread-celtic']").click(); time.sleep(0.4)
+            fill_question(page, "接下来三个月该怎么走")
             page.locator("[data-act='draw']").click(); time.sleep(2.9)
             ok("凯尔特摊开十张背面", page.locator(".srs-pickcard").count() == 10,
                page.locator(".srs-pickcard").count())
@@ -859,7 +847,7 @@ def main():
                page.evaluate("getComputedStyle(document.querySelector('.srs-sprite.is-on')).transform"))
             ok("所有姿势共用同一条镜像规则", page.evaluate(
                 "(()=>{const all=Array.from(document.querySelectorAll('.srs-sprite'));"
-                "return all.length === 19 && all.every(i=>"
+                "return all.length === 18 && all.every(i=>"
                 "new DOMMatrixReadOnly(getComputedStyle(i).transform).a < 0)})()"))
             hit_pct_after = page.evaluate(
                 "(()=>{const e=document.querySelector('.srs-hit');"
@@ -974,15 +962,14 @@ def main():
             ok("重开面板塔罗回到「每日」",
                "on" in (page.locator("[data-act='spread-daily']").get_attribute("class") or ""),
                page.locator("[data-act='spread-daily']").get_attribute("class"))
-            page.locator(".srs-tab", has_text="占卜").click(); time.sleep(0.3)
-            page.locator("[data-act='divine-relation']").click(); time.sleep(0.3)
+            page.locator(".srs-tab", has_text="心情").click(); time.sleep(0.3)
             page.locator(".srs-x").click(); time.sleep(0.4)
             page.locator(".srs-root").hover()
             page.locator("[data-act='open-menu']").click(force=True); time.sleep(0.6)
-            page.locator(".srs-tab", has_text="占卜").click(); time.sleep(0.4)
-            ok("重开面板占卜回到「每日一签」",
-               "on" in (page.locator("[data-act='divine-daily']").get_attribute("class") or ""),
-               page.locator("[data-act='divine-daily']").get_attribute("class"))
+            page.locator(".srs-tab", has_text="心情").click(); time.sleep(0.4)
+            ok("重开面板仍能进心情页并保留 8 档心情",
+               page.locator("[data-act^='mood-']").count() == 8,
+               page.locator("[data-act^='mood-']").count())
 
             # 回塔罗页，后面的导出断言要靠它
             page.locator(".srs-tab", has_text="塔罗").click(); time.sleep(0.5)
@@ -1007,11 +994,10 @@ def main():
 
             # W1 情绪打卡 + W2 共情句
             page.evaluate("localStorage.removeItem('srs.mood.v1')")
-            page.locator(".srs-tab", has_text="占卜").click(); time.sleep(0.4)
-            page.locator("[data-act='divine-mood']").click(); time.sleep(0.5)
+            page.locator(".srs-tab", has_text="心情").click(); time.sleep(0.4)
             ok("情绪页有八档心情", page.locator(".srs-moods button").count() == 8, page.locator(".srs-moods button").count())
-            page.locator(".srs-moods button").nth(4).click(); time.sleep(1.0)
-            ok("选心情后出牌", page.evaluate("!!document.querySelector('.srs-daily-card')"))
+            page.locator(".srs-moods button").nth(4).click(); time.sleep(1.4)
+            ok("点心情直接出牌", page.evaluate("!!document.querySelector('.srs-flip-mood')"))
             emp = page.inner_text(".srs-daily-txt")
             ok("有共情句（不是牌义）", len(emp) > 10 and "不解释吉凶" in page.inner_text(".srs-body"), emp[:30])
             ok("心情写进本地", page.evaluate("!!JSON.parse(localStorage.getItem('srs.mood.v1')||'{}').mood"))
@@ -1122,27 +1108,28 @@ def main():
             page.locator(".srs-tab", has_text="配置").click(); time.sleep(0.6)
             for _ in range(7):
                 page.locator("[data-act='bill-warn-up']").click(); time.sleep(0.12)
-            ok("告急线按 ±5 元步进（10 → 45）", page.evaluate(
-                "JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.warnLow") == 45,
+            ok("告急线按 ±5 元步进（默认 5，点 7 次 → 40）", page.evaluate(
+                "JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.warnLow") == 40,
                page.evaluate("JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.warnLow"))
             page.locator("[data-act='bill-budget-up']").click(); time.sleep(0.35)
-            ok("今日预算能设（0 → ¥5）", page.evaluate(
-                "JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.budget") == 5)
+            ok("今日预算能设（默认 10 → 15）", page.evaluate(
+                "JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.budget") == 15,
+               page.evaluate("JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.budget"))
             page.locator("[data-act='bill-low-notice']").click(); time.sleep(0.35)
             ok("告急提醒开关写得进", page.evaluate(
                 "JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill.lowNotice") is False)
             page.locator("[data-act='bill-low-notice']").click(); time.sleep(0.35)
             page.locator(".srs-tab", has_text="计费").click(); time.sleep(1.0)
             body_b = page.inner_text(".srs-body")
-            ok("余额低于告急线时页顶告警", "低于告急线 ¥45" in body_b, body_b[:140])
-            ok("今日预算进度显示", "今日预算 ¥5 · 已用 26%" in body_b, body_b[:220])
+            ok("余额低于告急线时页顶告警", "低于告急线 ¥40" in body_b, body_b[:140])
+            ok("今日预算进度显示", "今日预算 ¥15 · 已用 9%" in body_b, body_b[:220])
             page.locator(".srs-tab", has_text="配置").click(); time.sleep(0.5)
             for _ in range(7):
                 page.locator("[data-act='bill-warn-down']").click(); time.sleep(0.1)
             page.locator("[data-act='bill-budget-down']").click(); time.sleep(0.35)
-            ok("能减回默认（告急线 ¥10 · 预算关）", page.evaluate(
+            ok("能减回默认（告急线 ¥5 · 预算 ¥10）", page.evaluate(
                 "(()=>{const b=JSON.parse(localStorage.getItem('srs.cfg.v1')||'{}').bill||{};"
-                "return b.warnLow===10 && b.budget===0})()"))
+                "return b.warnLow===5 && b.budget===10})()"))
             page.locator(".srs-tab", has_text="计费").click(); time.sleep(0.8)
 
             # ── 记账播报（仿青云剑仙）：每轮消耗 / 等你授权，靠 /srs/live.json 3 秒轮询 ──
@@ -1298,16 +1285,9 @@ def main():
                "怎么穿" in wear_txt and "显瘦" not in wear_txt and "身材" not in wear_txt)
             page.screenshot(path=os.path.join(SHOT, "v40-wear.png"))
 
-            # W11 双人牌
-            page.locator("[data-act='tab-divine']").click(); time.sleep(0.5)
-            page.locator("[data-act='divine-duo']").click(); time.sleep(0.4)
-            page.locator("[data-act='divine-draw']").click(); time.sleep(2.8)
-            duo = page.inner_text(".srs-body")
-            ok("双人牌：一人一张共两张", page.locator(".srs-body .srs-flip").count() == 2,
-               page.locator(".srs-body .srs-flip").count())
-            ok("双人牌：给出现状与三件小事", "现状" in duo and "三件小事" in duo)
-            ok("双人牌：写明不回答「他爱不爱你」", "他到底爱不爱你" in duo)
-            page.screenshot(path=os.path.join(SHOT, "v40-duo.png"))
+            # W11 双人牌：0.59 起已下线（双人牌并入塔罗的「关系阵」），这一屏不再有入口
+            page.locator("[data-act='tab-divine']").click(); time.sleep(0.4)
+            ok("心情页不再有双人牌入口", page.locator("[data-act='divine-duo']").count() == 0)
 
             # W4 安神 3 分钟
             page.locator("[data-act='breathe-open']").click(); time.sleep(1.2)
@@ -1343,7 +1323,7 @@ def main():
                 location.reload();})()""")
             time.sleep(1.9); page.wait_for_selector(".srs-root", timeout=8000)
             page.locator(".srs-gear").click(); time.sleep(0.7)
-            page.locator(".srs-tab", has_text="占卜").click(); time.sleep(0.6)
+            page.locator(".srs-tab", has_text="心情").click(); time.sleep(0.6)
             ok("到期后写「可以开了」", "可以开了" in page.inner_text(".srs-wish"), page.inner_text(".srs-wish"))
             page.locator("[data-act^='wish-open-']").first.click(); time.sleep(0.8)
             ok("打开后显示原文", "希望这个月的活能结完" in page.inner_text(".srs-wish"))
@@ -1355,7 +1335,7 @@ def main():
                           " localStorage.removeItem('srs.wish.v1'); location.reload()")
             time.sleep(1.9); page.wait_for_selector(".srs-root", timeout=8000)
             page.locator(".srs-gear").click(); time.sleep(0.7)
-            page.locator(".srs-tab", has_text="占卜").click(); time.sleep(0.6)
+            page.locator(".srs-tab", has_text="心情").click(); time.sleep(0.6)
             page.locator("[data-act='wish-when-birthday']").click(); time.sleep(0.3)
             page.locator(".srs-body textarea").last.fill("明年攒下第一笔钱")
             page.locator("[data-act='wish-save']").click(); time.sleep(0.9)
@@ -1489,18 +1469,18 @@ def main():
             page.locator(".srs-gear").click(); time.sleep(0.7)
             page.locator("[data-act='tab-sound']").click(); time.sleep(0.5)
             pose_btn = page.locator("[data-act^='pose-']").count()
-            ok("人物姿态：自动 + 18 张共 18 个按钮", pose_btn == 18, pose_btn)
+            ok("人物姿态：自动 + 18 张共 19 个按钮", pose_btn == 19, pose_btn)
             ok("姿态格子有「发呆」、没有「静立·二」",
                page.locator("[data-act='pose-dazed']").count() == 1
                and page.locator("[data-act='pose-idle-b']").count() == 0)
             # 2026-11-18 修：自动原来恒等于 idle-a，只有 5 张小动作在换（主人报「还是固定的那几个」）。
             # 现在自动 = 13 张站姿洗牌袋轮换（每 4–8 分钟一次，间隔太长测不到，所以验池子与文案）。
             stand = page.evaluate("window.__srsStandPoses || []")
-            ok("自动的站姿池是 11 张且含发呆与四张新站姿",
-               len(stand) == 11 and "dazed" in stand
+            ok("自动的站姿池是 13 张且含发呆与四张新站姿",
+               len(stand) == 13 and "dazed" in stand
                and all(k in stand for k in ("rest-hands", "look-aside", "hold-cup", "stretch")), stand)
-            ok("站姿池不含流程姿势（洗牌/摊牌/抽牌/翻牌/打盹/告别）",
-               not any(p in stand for p in ("shuffle", "spread", "draw", "flip", "sleep", "bye")), stand)
+            ok("站姿池不含流程姿势（洗牌/摊牌/抽牌/翻牌/打盹）",
+               not any(p in stand for p in ("shuffle", "spread", "draw", "flip", "sleep")), stand)
             ok("自动说明里写明会换站姿", "张之间" in page.inner_text(".srs-body"), page.inner_text(".srs-body")[-120:])
             page.evaluate("""(()=>{const b=document.querySelector('.srs-body');
               const el=[...document.querySelectorAll('.srs-block-cap')].find(x=>x.innerText.indexOf('人物姿态')>=0);
@@ -1516,28 +1496,33 @@ def main():
                 "(()=>{const s=document.querySelector('.srs-sprite.is-on');return s?s.dataset.pose:''})()"))
             page.screenshot(path=os.path.join(SHOT, "v043-pose.png"))
             # 2026-11-21：验证「定时器只建一次」——加速到 120ms，开关面板不应让计时归零
-            page.evaluate("window.__srsPoseIntervalMs = 120")
-            page.evaluate("location.reload()")
-            time.sleep(1.5); page.wait_for_selector(".srs-root", timeout=8000)
-            page.evaluate("window.__srsPoseTicks = 0; window.__srsPoseLog = []")
-            page.evaluate("window.__srsPoseIntervalMs = 120")
-            before_ticks = page.evaluate("window.__srsPoseTicks || 0")
-            time.sleep(0.4)
-            mid_ticks = page.evaluate("window.__srsPoseTicks || 0")
-            ok("加速后 tick 真的在跑", mid_ticks >= before_ticks + 1, (before_ticks, mid_ticks))
+            # 2026-12-02 修：探针得在文档脚本跑之前就位（add_init_script），事后再设只影响下一轮，
+            # 而首轮是默认 4–8 分钟，0.4 秒内根本等不到 tick —— 这三条以前一直是假绿。
+            ctx2 = page.context.browser.new_context(viewport={"width": 1366, "height": 900})
+            tickp = ctx2.new_page()
+            tickp.add_init_script("window.__srsPoseIntervalMs = 120")
+            tickp.goto(page.url)
+            tickp.wait_for_selector(".srs-root", timeout=8000)
+            time.sleep(1.2)
+            ticks0 = tickp.evaluate("window.__srsPoseTicks || 0")
+            time.sleep(0.5)
+            ticks1 = tickp.evaluate("window.__srsPoseTicks || 0")
+            ok("加速后 tick 真的在跑", ticks1 >= ticks0 + 1, (ticks0, ticks1))
             # 连续点开/收起面板几次（走真实的水晶球 .srs-gear 与关闭按钮），
             # tick 必须继续累加——旧实现每次面板开关都会把轮换计时器清掉重新计时
             for _ in range(3):
-                page.locator(".srs-gear").first.click()
+                tickp.locator(".srs-gear").first.click()
                 time.sleep(0.18)
-                page.locator("[data-act='close']").first.click()
+                tickp.locator("[data-act='close']").first.click()
                 time.sleep(0.18)
-            after_ticks = page.evaluate("window.__srsPoseTicks || 0")
-            ok("开关面板 3 次不重置轮换定时器", after_ticks > mid_ticks, (mid_ticks, after_ticks))
+            ticks2 = tickp.evaluate("window.__srsPoseTicks || 0")
+            ok("开关面板 3 次不重置轮换定时器", ticks2 > ticks1, (ticks1, ticks2))
             ok("加速后真的换到过站姿（自动轮换生效）",
-               len(page.evaluate("window.__srsPoseLog || []")) >= 1,
-               page.evaluate("window.__srsPoseLog || []"))
-            page.evaluate("delete window.__srsPoseIntervalMs")
+               len(tickp.evaluate("window.__srsPoseLog || []")) >= 1,
+               tickp.evaluate("window.__srsPoseLog || []"))
+            ctx2.close()
+            page.locator(".srs-gear").first.click(); time.sleep(0.5)
+            page.locator("[data-act='tab-sound']").click(); time.sleep(0.4)
             page.locator("[data-act='pose-auto']").click(); time.sleep(1.0)
             # 2026-11-21 起「自动」= 13 张站姿洗牌袋轮转，
             # 所以判据改成「回到池里」，不再写死 idle-a（否则这条会随随机初值抖）。

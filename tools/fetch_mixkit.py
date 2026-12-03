@@ -50,12 +50,20 @@ PICKS = {
     "cost": (3000, "Liquid bubble · 每轮记账（水泡轻点）"),
     "ask": (2820, "Magic marimba · 等你答话（木琴）"),
     "approve": (2332, "Nylon guitar single note · 等你授权（尼龙弦单音）"),
+    # 骑帚飞行落地（0.60.1）
+    # 原来借用 collect（Stiff paper book paging），听感就是「翻一页书」—— 跟塔罗的翻牌撞在一起，
+    # 主人一眼听出来「你怎么用的翻牌音效」。改用魔法嗖 + 星屑：短、亮一点，收势明确，
+    # 又和五路塔罗、三路播报全都不撞。
+    "land": (1168, "Woosh wind · 骑帚落地（一阵短风收势）"),
+    # 骑帚起飞（0.60.2）：原来借 bell（抽牌结果铃），跟「抽到牌了」撞在一起。
+    # 换同族的 whoosh wind，1.4 秒、能量重心 0.66（推进感在后半段），与落地的 1168 配成一对。
+    "takeoff": (1474, "Transition windy swoosh · 骑帚起飞（一阵风起势）"),
 }
 
 AMB_KEYS = [k for k in PICKS if k.startswith("amb-")]
 
 # 短音效时长上限（秒）：铃与木琴留余韵，记账只留一下点
-SHORT_CAP = {"bell": 0.9, "cost": 1.2, "ask": 2.4, "approve": 2.2}
+SHORT_CAP = {"bell": 0.9, "cost": 1.2, "ask": 2.4, "approve": 2.2, "land": 1.8, "takeoff": 1.4}
 
 
 def download(sid, dst):

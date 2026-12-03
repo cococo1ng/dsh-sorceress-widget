@@ -18,6 +18,7 @@ function loadClient() {
     __DECK_JSON__: JSON.stringify(readJson('deck.json')),
     __TAROT_JSON__: JSON.stringify(readJson('tarot.json')),
     __TAROT_RICH_JSON__: JSON.stringify(readJson('tarot-rich.json')),
+  __TAROT_DOMAIN_JSON__: JSON.stringify(readJson('tarot-domain.json')),
     __HORO_JSON__: JSON.stringify(readJson('horoscope.json')),
     __EMPATHY_JSON__: JSON.stringify(readJson('empathy.json')),
     __HIT_BOXES__: '{}',

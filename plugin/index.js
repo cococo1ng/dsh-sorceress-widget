@@ -875,7 +875,7 @@ function sendJson(res, body, status) {
   res.end(JSON.stringify(body))
 }
 
-// 读 POST body：限 8KB，够一句对话；超时/超限直接判坏请求
+// 读 POST body：默认限 8KB，够一句对话；送整段解读的入口自行传更大的上限
 function readBody(req, limit = 8192) {
   return new Promise((resolve, reject) => {
     let size = 0
@@ -1208,7 +1208,8 @@ export function apply(ctx) {
       }
       let payload
       try {
-        payload = JSON.parse(await readBody(req))
+        // 上限按「12000 字截断」反推：中文按 UTF-8 最多 3–4 字节/字，8KB 装不下一篇凯尔特全文
+        payload = JSON.parse(await readBody(req, 65536))
       } catch (error) {
         sendJson(res, { ok: false, error: '请求体不是合法 JSON' }, 400)
         return

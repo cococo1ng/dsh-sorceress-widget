@@ -62,7 +62,20 @@ const DAILY_SCHEMA = {
 
 function asDate(value) {
   if (!value) return new Date()
-  const d = new Date(value)
+  // 纯 YYYY-MM-DD 若直接喂给 new Date()，会被当成 UTC 零点，
+  // 在 UTC 负时区取出本地日历时会差一天。这里按「本地当天中午」解析，避开时区边界。
+  const s = String(value).trim()
+  const md = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  if (md) {
+    const m = Number(md[2])
+    const day = Number(md[3])
+    if (m >= 1 && m <= 12 && day >= 1 && day <= 31) {
+      const t = new Date(Number(md[1]), m - 1, day, 12)
+      if (Number.isFinite(t.getTime())) return t
+    }
+    return new Date()
+  }
+  const d = new Date(s)
   return Number.isFinite(d.getTime()) ? d : new Date()
 }
 

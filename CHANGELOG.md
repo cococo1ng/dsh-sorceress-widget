@@ -1,5 +1,157 @@
 # CHANGELOG
 
+## 0.62.1 — 2026-12-03
+
+**三处 bugfix：凯尔特全文送对话被截断、生日跨时区差一天、建议段不足三条印 undefined。**
+
+### 修复
+
+1. **`index.js` · readBody 上限可传参**：「送整段解读进对话」入口（`/srs/chat-prompt`）原来共用 8KB 上限，凯尔特十张全文（6–8 段富解读）超限被截。改为入口自行传 65536，默认仍 8KB。
+2. **`srs-tools.mjs` · 生日时区**：纯 `YYYY-MM-DD` 喂给 `new Date()` 被当 UTC 零点，UTC 负时区取出本地日历差一天。改为按「本地当天中午」解析。
+3. **`srs-engine.mjs` · 建议段拼接**：建议不足三条时 `其一/其二/其三` 写死会印出 `undefined`。改为动态 map 拼接，有几条拼几条。
+4. **`test-engine.mjs` · 交叉验证 stubs 补漏**：0.61.0 新增 `__TAROT_DOMAIN_JSON__` 占位符未同步到测试脚本的 stubs，开发树（有 `src/client.template.js`）走模板分支交叉验证会 `ReferenceError`。补上。
+
+### 验收
+
+- `test-engine.mjs` 77 项、`test-routes.mjs` 57 项全绿。
+
+## 0.62.0 — 2026-12-02
+
+**解读专业化：元素尊贵、逆位四读法、宫廷牌角色化、叙事线。**
+
+资料来源：
+- 元素尊贵（Elemental Dignities）：黄金黎明 Book T（Regardie 公开本），规则口诀「火–风、水–土为友伴，互相滋养；火–水、风–土为敌，互相削弱；同元素互相加强」。参考 [TABI 教程](https://tabi.org.uk/2020/11/tarot-tutorial-reading-reversals/) 与 [豆瓣·元素权重](https://www.douban.com/note/666853859/)。
+- 逆位四读法：TABI《Reading Reversals》整理的四类（受阻延迟 / 反向 / 阴影面 / 内化），我们只用其中三类可确定判定的：全盘逆位过半 → 内化；宫廷牌 / 数字 6–10 的小牌 → 阴影面；大牌 / Ace–5 → 受阻延迟。
+
+### 四处新增
+
+1. **元素尊贵段**（结构段内）：相邻两两比元素，统计友伴 / 同元素 / 敌对的对数，点名最明显的一处敌对组合（如「权杖三」与「圣杯十」火克水）。同元素标注「能量加倍」，友伴标注「互相滋养」，敌对标注「克」。
+2. **逆位读法分类**：逐牌段的逆位备注不再是一句笼统的「还没顺过来」，而是按牌的类型给出具体读法 —— 大牌/Ace–5 写「受阻延迟」，宫廷牌/6–10 写「阴影面」，全盘逆位过半时整体切到「内化」读法并写进结构段。
+3. **宫廷牌角色化**：结构段不再只说「有几张宫廷牌」，而是逐张点出它像什么角色 —— 侍从＝刚起步的人或新消息，骑士＝冲在前面推动的人，王后＝在后面兜住全局的人，国王＝说了算、握资源的人。
+4. **叙事线段**（三张牌阵专用）：过去 → 现在 → 未来 连成一句话，点明「这不是三件独立的事，是同一条线上的三段」。
+
+### 同步
+
+- `plugin/srs-engine.mjs`（宿主）与 `src/client.template.js`（客户端）两份逐字同步。
+- `drawSpread` 返回的 `card` 增加 `number` 字段（逆位读法要区分 Ace–5 与 6–10），`audit_parity` 已验证 386 项全绿。
+- `docs/参考-外部塔罗数据与口径.md` 补记元素尊贵与逆位四读法的来源与口径。
+
+### 验收
+
+- `audit_parity` 386 项、`audit_direction` 16 项、`audit_text` 18 项、`audit_algo` 37 项、`audit_data` 34 项、`audit_store` 34 项、`audit_question` 27 项、`audit_release` 34 项 —— 全绿。
+
+## 0.61.0 — 2026-12-02
+
+**去 GitHub / Hugging Face 找了一圈塔罗资料，落两样东西：逐张的「方向要点」与全盘的「Yes / Maybe / No 倾向」。**
+
+### 学到什么（都真的下载看过）
+
+- [`look-fate/tarot-lab`](https://github.com/look-fate/tarot-lab)（GitHub）：中文 78 张 `TarotDB/cards.json`，字段 `normal` / `reversed` / `description` / `detail`。**没有领域维度**，只有关键词串；牌面描述可作校对，但不解决「问财运」的问题。
+- [`Blacik/deckaura-tarot-card-meanings`](https://huggingface.co/datasets/Blacik/deckaura-tarot-card-meanings)（Hugging Face，MIT，DOI `10.5281/zenodo.19475329`）：78 张 **22 个结构化字段**，其中 `love_meaning` / `career_meaning` / `yes_or_no` 正是我们缺的两维；yes/no 分布 52 Yes / 13 Maybe / 13 No。
+- Tarotoo / RoxyAPI 那几家也有 78 张结构化数据（22 字段、含 yes/no），口径接近；选了 Deckaura 是因为 license 明确（MIT）且字段最全。
+
+### 落地
+
+- 新增 `data/tarot-domain.json`（5 KB，`tools/gen_domain.py` 可复现生成）：
+  - `yesNo`：78 张逐张 Yes / Maybe / No，原样取自数据集；
+  - `domain`：**22 张大牌逐张**写 love / career 要点（按数据集英文条目精简译写），**56 张小牌按花色**给（逐张写会变成复读，反而更假）。
+- 富解读多两处：
+  - **逐牌段**按方向补一句 `在财运上，它说的是「现金流与预算」`（只有 love / career / wealth / study 有；wealth / study 复用 career 口径）；
+  - 新增**倾向段**：逐张 Yes(+1) / Maybe(0) / No(−1)，逆位反号，合计 ≥ +2 偏「是」、≤ −2 偏「否」、否则「看条件」，并写明「这一栏只回答大概顺不顺」。
+- 宿主 `plugin/srs-engine.mjs` 与客户端 `src/client.template.js` 逐字同步；`build.py` 新增 `__TAROT_DOMAIN_JSON__` 内联位；9 个审计脚本的模板占位符表一并补上（否则它们加载客户端会 `ReferenceError`）。
+- `NOTICE.md` 补数据来源与许可（Deckaura，MIT）；`docs/参考-外部塔罗数据与口径.md` 记下来源、字段与采用口径。
+
+### 验收
+
+- `audit_parity` **386 项全绿**（客户端与宿主逐段一致，含新增两处文案）。
+- `audit_data` 34 项、`audit_direction` 9 项、`audit_text` 18 项、`audit_algo` 37 项、`audit_release` 34 项全绿。
+- 全量面板回归与三套飞行压测不变，仍全绿。
+
+## 0.60.4 — 2026-12-02
+
+**方向不再形同虚设：问财运不会满屏「情感与关系」。**
+
+### 先澄清：不是搬运出错
+
+- 「询问方向」（general / wealth / career / love / health / study / travel）是**本插件自己加的维度**。`dsh-kuitan-tianji` 的 RWS 库（`engine/tarot-cards.js`）只有牌名 / 元素 / 占星 / 图像 / 核心寓意，**没有领域字段**；`engine/tarot.js` 里那个 `direction` 是吉凶方向（positive / negative），跟「问什么」无关。所以没有「引用错源码」这回事。
+- 真正的问题是：`direction` 原来只改**开场那一句**，其余段落全用塔罗本位语汇；而本位里「水＝情感与关系」，于是一盘财运只要抽到圣杯、或缺水，就会反复出现「情感与关系」「情绪」「期待」——读起来像在解感情。
+- 实测（每方向 40 局 × 3 张，统计文本词频）：各方向的「感情类词」都是 **121** 次，只有 love 多出一段；「财务类词」只在 wealth 方向 +40，「事业类词」只在 career 方向 +80。方向基本没参与解读。
+
+### 改法
+
+- 新增 `ELEMENT_NAME_BY_DIRECTION`（7 方向 × 4 元素的元素名）：财运＝行动与决断 / 资金与人情的流动 / 信息与判断 / 现金流与预算；事业＝推进力与主动性 / 人际与情绪成本 / 方案与沟通 / 执行与交付；健康、学业、出行各一套；**general 与 love 保留本位说法**。
+- 新增 `ELEMENT_TIP_BY_DIRECTION`（缺元素时那条建议按方向写）：财运缺水＝「别让情绪替你决定花钱与借钱，先记三天账」；事业缺土＝「把交付标准和时间点落到具体产物上，别停在「推进中」」。
+- 新增**方向读法段**（第 4 段，`DIRECTION_NOTE`）：直接说这个方向该怎么读这盘，并用缺 / 旺元素收一句（财运：「钱的事拆成三段对：进项 / 支出 / 该停手的时点」）。
+- 宿主 `plugin/srs-engine.mjs` 与客户端 `src/client.template.js` 两份逐字同步（工具与面板读到的是同一份文案）。
+
+### 复测（同样 40 局）
+
+| 方向 | 感情类词 | 财务类词 |
+|---|---|---|
+| 改前 general / wealth / career | 121 / 121 / 121 | 51 / 91 / 51 |
+| 改后 wealth | **31** | **421** |
+| 改后 study | **21** | 49 |
+| 改后 love | 535（该高就高） | 49 |
+
+- 注意：**宿主引擎的改动要重启 DSH 才会在 MCP 工具（sorceress_draw）里生效**；面板内的解读 `Ctrl+R` 即生效。
+
+## 0.60.3 — 2026-12-02
+
+**动态调试：修掉「飞着点一下想下来，头 0.6 秒没反应」；回归脚本追上 0.59 / 0.60 的改版。**
+
+### 真 bug（两个）
+
+- `onPointerDown` 的飞行分支留了 600ms 防抖（原意：怕连点第 3 下把自己打下来）。但**起飞发生在 pointerup 里**，第 3 下的 pointerdown 必然排在起飞之前 —— 这道防抖只会让「飞着点一下 = 提前落地」在头 0.6 秒里完全没反应。压测 B2 抓到（`check_flight` 原先只测了落地后再点，覆盖不到这个窗口）。现在按下即落，顺带删掉不再使用的 `flightAt`。
+- **落地可能停在「骑帚站着」**：`fly` 本身在 13 张自动站姿池里，落地回位时若自动池恰好轮到了它，看起来像「还在飞、只是不动了」。非固定模式下改成从池里另挑一张（`pickAvoiding` 排除 fly），配置里固定成骑帚的仍回骑帚。
+
+### 新增两条实跑压测
+
+- `tools/live-harness/check_flight_stress.py`（29 项）：飞行中重复连点 / 按下拖动 / 右键、700×480 小窗、1.6 倍缩放、只留水晶球、飞行中缩窗、连续 5 次起落、6 连点、单次时长 ≈6000ms、全程无 JS 报错。
+- `tools/live-harness/check_flight_transform.py` + `index-transform.html`（9 项）：把挂件塞进带 `transform: translateZ(0)` 的父级（DSH `shell.overlay` 的真实前提，fixed 的包含块会被换掉），验起飞、每帧不出屏、落地清 transform。
+
+### 回归脚本追赶现状（都是脚本过时，不是产品 bug）
+
+- 多张牌阵自动填「所问」：0.59.0 起必填，脚本没填 → 三张/凯尔特两处一直卡在等 `.srs-pickcard`，后半段 1000 多行从没跑到。
+- 心情页改版：8 档心情点一下直接抽牌；旧「占卜 → 每日一签 / 二选一 / 关系阵 / 双人牌」入口全部下线，相关断言改成现状（并加一条「双人牌入口确实没了」）。
+- 页签「占卜」→「心情」；站姿池 11 → 13、姿态按钮 18 → 19、立绘 19 → 18。
+- 计费：默认告急线 10→5、预算 0→10，告警与进度文案跟着改（`低于告急线 ¥40`、`今日预算 ¥15 · 已用 9%`）。
+- 婚配：旧的「五项 / 正负号 / 生肖六合 +12」作废，改验三维 + 明细层（算法由 `audit_hepan.mjs` 69 项对拍）。
+- 闲置：0.59.0 起不再固定 `think`，删掉那条断言。
+- 轮换加速探针改 `add_init_script` 注入：原来在 reload 之后才设 `window.__srsPoseIntervalMs`，首轮排期仍是默认 4–8 分钟，**「tick 在跑 / 开关面板不重置 / 换到过站姿」三条一直是假绿**，现在用独立 context 真测。
+
+## 0.60.2 — 2026-12-02
+
+**起飞也换成一阵风：起落配成一对，不再借抽牌的结果铃。**
+
+- 新增第 10 路短音效 `takeoff` = Mixkit **`1474 Transition windy swoosh`**：1.4 秒、能量重心 0.66（推进感落在后半段）、6 kHz 以上 32%（`soft` 已压 −2 dB），跟落地的 `1168 Woosh wind` 同一族。
+- 起飞原来借 `bell`（服务铃），和「抽到牌了」同一个声音，一听就出戏；现在 `playSfx('bell')` → `playSfx('takeoff')`。
+- `build.py` 增加 `__SFX_TAKEOFF__` 内联位，`SFX` 表加 `takeoff`；`tools/fetch_mixkit.py` 的 `PICKS` 加 `takeoff`、`SHORT_CAP["takeoff"] = 1.4`；`NOTICE.md` 与发布审计（音效 18 路）同步。
+- 实跑台断言从「起飞仍是 bell」改成「起飞走 takeoff，且不再出现 bell」。
+
+## 0.60.1 — 2026-12-02
+
+**修朝向：立绘其实是面朝左的，0.60.0 按朝右算，整圈倒着飞。落地音从「翻书页」换成一阵短风。**
+
+- **倒飞（真 bug）**：`sorceress-fly.webp` 里她是**面朝左上**（扫帚穗拖在右后、柄尖朝左上）；0.60.0 把基准当成朝右，向右飞时反而不翻 → 看着就是背朝前飞。改成基准＝左：`dir = -1` 向左保持原样、`dir = +1` 向右翻一次，镜像挂件再乘 `m`，最终写 `scaleX(-dir * m)`。
+- 实跑台断言跟着反向（向右飞 scaleX 应为 −1），并补两张人眼可核的帧：向左一帧、向右一帧。
+- **落地音效换掉**：原来借 `collect`（Mixkit「Stiff paper book paging」），听感就是翻一页书，跟塔罗的翻牌撞在一起。新增第 9 路 `land` = Mixkit **`1168 Woosh wind`**：1.8 秒、谱重心 2860 Hz、6 kHz 以上只占 18%（对比 `Magic sparkle whoosh` 8.2 kHz / 56%，那版偏刺），处理参数与其它短音效一致（loudnorm −18 LUFS + 6 kHz shelf −2 dB）。
+- `build.py` 增加 `__SFX_LAND__` 内联位，`SFX` 表加 `land`，落地 `playSfx('collect')` → `playSfx('land')`；起飞仍是结果铃。
+- 素材脚本同步：`tools/fetch_mixkit.py` 的 `PICKS` 加 `land`、`SHORT_CAP["land"] = 1.8`，重下走 `--only land`。
+
+## 0.60.0 — 2026-12-02
+
+**她会骑扫把飞一圈了 —— 对齐青云剑仙的「御剑」。**
+
+- **两条触发**：3 秒内连点她 3 下，或配置页「人物姿态」下方的「**骑帚飞一圈**」按钮。飞着再点一下 = 提前落地。
+- **飞行动作**：`requestAnimationFrame` 逐帧写 `.srs-stage` 的 `transform`，绕屏幕中心 **1.2 圈 / 6 秒**，起降两端各 12% 缓入缓出；巡航带 **±6° 倾角**（起降两段不倾，免得扫把梢戳出角落），朝向按运动方向翻面。
+- **镜像要乘回来**：挂件贴左时立绘被 `.srs-mirror` 翻成 `scaleX(-1)`，stage 的朝向必须再乘一次 `-1` 才等于「往哪飞就朝哪」，否则贴左时是倒着飞（剑仙那边踩过同一个坑）。
+- **半径按骑帚那张算**：fly 的宽高比 0.8462，比静立（0.5596）宽 1.27 倍；用站姿量半径会在巡航时把扫把甩出屏幕。另加每帧 `getBoundingClientRect()` 把真实矩形夹回视口（倾角旋转会撑大包围盒）。
+- **飞行期间只许 `fly`**：`setPose` 拆成 `setPoseState` + 守卫包装 —— 闲置小动作、打盹、抽牌流程、悬停反应一律被拦下，不会再出现「飞了两秒又站回去」。
+- **视觉与声音**：飞行时关掉呼吸动画和 stage 的 0.18s transition（否则每帧被缓动再拖一次，人糊成拖影），骑帚那张加一层淡金光晕；起飞一声铃、落地一声收牌。
+- **气泡在飞行期间隐藏**：气泡是 root 的子节点、不跟 stage 走，人飞走了它还留在角落。改为落地那一刻接一句新加的「骑帚」台词（6 句，配置页可逐行改）。
+- **新增 `tools/live-harness/check_flight.py`（25 项）**：真 `plugin/client.js` + 真 Chromium，验起飞、姿态锁死、每帧不出屏、朝向跟手、6 秒自动落地、点击提前落地、按钮起飞、面板自动收起、落地台词、无 JS 报错。
+- 附注：`run_panel.py` 卡在「三张牌阵挑牌」是**既有问题**（用 0.59.1 原产物同样超时）：脚本没填「所问」，而 0.59.0 起多张牌阵必填。
+
 ## 0.59.1 — 2026-12-01
 
 **修掉 `gesture` 里的未定义变量，恢复发呆小动作的定时器；顺带让审计脚本能在非 Windows 机器上跑。**

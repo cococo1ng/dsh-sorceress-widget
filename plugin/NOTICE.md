@@ -10,6 +10,18 @@
 
 ---
 
+## 第三方数据（Deckaura Tarot Card Meanings，MIT）
+
+`data/tarot-domain.json` 的逐张 Yes / Maybe / No 与 love / career 要点，取自 Deckaura 的公开数据集：
+
+- 数据集：`Blacik/deckaura-tarot-card-meanings`（Hugging Face）
+- DOI：10.5281/zenodo.19475329
+- License：MIT
+- 取用范围：78 张的 `yes_or_no` 原样；`love_meaning` / `career_meaning` 精简译写为中文短句（大牌逐张、小牌按花色）。
+- 由 `tools/gen_domain.py` 生成，可复现；口径见 `docs/参考-外部塔罗数据与口径.md`。
+
+---
+
 ## 第三方音效（Mixkit Free License）
 
 `assets/sfx/` 下除早年脚本合成的短音效外，以下 8 套环境音景与 8 段短音效（塔罗五路 + 播报三路）取样自
@@ -35,6 +47,8 @@
 | `cost.mp3` | Liquid bubble | 3000 |
 | `ask.mp3` | Magic marimba | 2820 |
 | `approve.mp3` | Nylon guitar single note | 2332 |
+| `land.mp3` | Woosh wind | 1168 |
+| `takeoff.mp3` | Transition windy swoosh | 1474 |
 
 处理方式（`tools/fetch_mixkit.py`）：转单声道 44.1k → 环境音截 ≤24 秒并做首尾交叉淡化成本地无缝环、
 `loudnorm` 统一到 I=−23 LUFS；短音效裁掉首尾静音、峰值限制到 TP=−3 dBFS、`loudnorm` I=−18 LUFS，

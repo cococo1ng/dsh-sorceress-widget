@@ -72,6 +72,9 @@ TOKENS = {
     "__SFX_COST__": "sfx/cost.mp3",
     "__SFX_ASK__": "sfx/ask.mp3",
     "__SFX_APPROVE__": "sfx/approve.mp3",
+    # 骑帚飞行（0.60.1 / 0.60.2）：起落一对 whoosh wind，不再借用翻书页与结果铃
+    "__SFX_LAND__": "sfx/land.mp3",
+    "__SFX_TAKEOFF__": "sfx/takeoff.mp3",
 }
 
 POSE_RE = re.compile(r"['\"]?([\w-]+)['\"]?\s*:\s*'(__POSE_[A-Z0-9_]+__)'")
@@ -243,7 +246,7 @@ def inject_data(template):
     内联之后面板不依赖任何路由，改文案只需重载页面（不必重启宿主）。
     牌面图太大不内联，仍走 /srs/cards 前缀路由。
     """
-    for token, name in (("__DECK_JSON__", "deck.json"), ("__TAROT_JSON__", "tarot.json"), ("__TAROT_RICH_JSON__", "tarot-rich.json"), ("__HORO_JSON__", "horoscope.json"), ("__EMPATHY_JSON__", "empathy.json")):
+    for token, name in (("__DECK_JSON__", "deck.json"), ("__TAROT_JSON__", "tarot.json"), ("__TAROT_RICH_JSON__", "tarot-rich.json"), ("__TAROT_DOMAIN_JSON__", "tarot-domain.json"), ("__HORO_JSON__", "horoscope.json"), ("__EMPATHY_JSON__", "empathy.json")):
         path = os.path.join(DATA, name)
         if not os.path.exists(path):
             fail("缺数据文件：" + name)

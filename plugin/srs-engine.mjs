@@ -217,6 +217,7 @@ export function createEngine(dataDir = HERE) {
   }
   const cards = (deck.cards || []).slice()
   const richOf = (id) => (rich.cards && rich.cards[id]) || null
+  loadDomain(dataDir)
 
   // ── 判词合成：与客户端 meaningOf 逐字一致 ───────────────────────
   function meaningOf(deckCard, reversed) {
@@ -280,6 +281,7 @@ export function createEngine(dataDir = HERE) {
           numeral: card.numeral,
           suit: card.suit,
           kind: card.kind,
+          number: card.number,     // 逆位读法要用（Ace–5 与 6–10 分开判）
           big: card.big,
           thumb: card.thumb,
         },
@@ -535,7 +537,137 @@ const ELEM_WARN = {
   风: '想得太多，记得回到事实和身体',
   土: '别太保守到错过窗口',
 }
+
+// ── 方向语汇（0.60.4）────────────────────────────────────────────────
+// 问题：塔罗本位里「水＝情感与关系」，问财运/事业时这句会被读成「你的感情问题」；
+//       而 direction 原来只改开场那一句，正文全是通用语汇 → 问什么都像在解感情。
+// 做法：元素名、缺元素的建议、方向读法都按方向换词；general / love 保留塔罗本位说法。
+export const ELEMENT_NAME_BY_DIRECTION = {
+  general: { 火: '热情与行动', 水: '情感与关系', 风: '思维与沟通', 土: '现实与资源' },
+  wealth: { 火: '行动与决断', 水: '资金与人情的流动', 风: '信息与判断', 土: '现金流与预算' },
+  career: { 火: '推进力与主动性', 水: '人际与情绪成本', 风: '方案与沟通', 土: '执行与交付' },
+  love: { 火: '热情与主动', 水: '情感与关系', 风: '沟通与理解', 土: '现实与承诺' },
+  health: { 火: '体力与代谢', 水: '睡眠与情绪', 风: '呼吸与神经', 土: '肠胃与作息' },
+  study: { 火: '动力与冲刺', 水: '兴趣与专注', 风: '理解与记忆', 土: '练习与积累' },
+  travel: { 火: '行动与决断', 水: '心情与变数', 风: '路线与信息', 土: '预算与行程' },
+}
+
+export const ELEMENT_TIP_BY_DIRECTION = {
+  general: {
+    火: '先做一件让自己动起来的小事，别等状态',
+    水: '给情绪留出说话的时间，别急着讲道理',
+    风: '把想法写下来再判断，别只在脑子里绕',
+    土: '落成一个可执行的步骤，写明时间和预算',
+  },
+  wealth: {
+    火: '该出手时别磨蹭，但先算清最坏情况下的损失',
+    水: '别让情绪替你决定花钱与借钱，先记三天账',
+    风: '把收支摊成一张表，用数字而不是感觉下判断',
+    土: '先写一份现金流表：额度、回款时点、备用金分三栏',
+  },
+  career: {
+    火: '该争的位置主动去争，别等着被发现',
+    水: '把人际与情绪成本算进去，再决定这件事值不值得硬顶',
+    风: '把方案压成两页纸，一页讲价值，一页讲路径',
+    土: '把交付标准和时间点落到具体产物上，别停在「推进中」',
+  },
+  love: {
+    火: '想说的话直接说，别用试探代替表达',
+    水: '给情绪留出说话的时间，别急着讲道理',
+    风: '把期待说成一句能被听懂的话，而不是让对方猜',
+    土: '把「以后」落成一个具体安排，关系才不悬着',
+  },
+  health: {
+    火: '先把睡眠和作息稳住，别靠硬撑',
+    水: '让情绪有出口，别都压在身体上',
+    风: '把担心写下来，分成能处理与不能处理两栏',
+    土: '把吃、动、睡做成三件可重复的小事',
+  },
+  study: {
+    火: '先开个头，五分钟也算开始',
+    水: '顺着兴趣走，别靠意志力硬耗',
+    风: '讲给别人听一遍，比再读一遍管用',
+    土: '把练习量写成每天的具体页数或题数',
+  },
+  travel: {
+    火: '定下出发窗口就别再改，越拖越走不成',
+    水: '把心情与同行者的状态算进计划里',
+    风: '路线与备选方案写清楚，留一条退路',
+    土: '把预算和证件提前一周落到清单上',
+  },
+}
+
+// 方向读法：解释「这个方向该怎么读这盘」，让方向真的参与解读而不只是贴标签
+const DIRECTION_NOTE = {
+  general: () => '这盘不指向单一领域：把每张牌的关键词换回你最近在忙的那件事，通常就通了。',
+  wealth: (c) => '钱的事拆成三段对：哪张说来钱的路子（进项），哪张说漏财的口子（支出），哪张说该停手的时点。'
+    + (c.missing.length ? `这盘缺${c.missing.map((e) => `${e}（${c.elName(e)}）`).join('、')}——这一块你多半还没算进账里。` : '四种元素都在，进与出至少都被摆到了台面上。'),
+  career: (c) => '位置比努力更值得先看：牌上说的「推力」在你的处境里是哪个具体的人、哪次会议、哪个时间点。'
+    + (c.missing.length ? `缺${c.missing.map((e) => `${e}（${c.elName(e)}）`).join('、')}，说明${c.missing[0]}这一环还没到位。` : '四种元素都在，位置与执行都不缺，缺的往往只是决心。'),
+  love: (c) => '看两个人之间的力与期待是否对得上：把每张牌分别代入「你」「对方」「关系本身」三种视角读一遍，常常会读出两种不同的意思。'
+    + (c.missing.length ? `缺${c.missing.map((e) => `${e}（${c.elName(e)}）`).join('、')}，这一块通常是两个人没说开的地方。` : '四种元素都在，这段关系里该有的东西大致齐了。'),
+  health: (c) => '牌只照状态，不作诊断：把关键词换成睡眠、饮食、体力、情绪四项，看哪一项被点到了。'
+    + (c.missing.length ? `缺${c.missing.map((e) => `${e}（${c.elName(e)}）`).join('、')}，这一项最容易被你忽略。` : '四项里没有明显缺口，问题多半在节奏而不是某一项。'),
+  study: (c) => '看专注与方法的走向：把关键词换成「动力、方法、练习量、卡点」四项，比笼统地问「能不能成」有用得多。'
+    + (c.missing.length ? `缺${c.missing.map((e) => `${e}（${c.elName(e)}）`).join('、')}，这一项是眼下最该补的。` : '四项都不缺，接下来比的是持续度。'),
+  travel: (c) => '看动身的时机与路上的变数：把关键词换成「窗口、预算、同行者、备选方案」四项来对。'
+    + (c.missing.length ? `缺${c.missing.map((e) => `${e}（${c.elName(e)}）`).join('、')}，出发前先补上这一项。` : '四项大致齐了，剩下的是定日子。'),
+}
 const COURT_NAMES = ['侍从', '骑士', '王后', '国王']
+
+// ── 元素尊贵（Elemental Dignities，0.62.0）──────────────────────────
+// 口径来自黄金黎明 Book T（Regardie 公开本）：火–风、水–土为友伴，互相滋养；
+// 火–水、风–土为敌，互相削弱；同元素互相加强。以相邻两牌为最小单位统计。
+const ELEM_PAIR = {
+  火火: 'same', 水水: 'same', 风风: 'same', 土土: 'same',
+  火风: 'friend', 风火: 'friend', 水土: 'friend', 土水: 'friend',
+  火水: 'enemy', 水火: 'enemy', 风土: 'enemy', 土风: 'enemy',
+}
+// 宫廷牌在牌阵里通常代表「具体的人」（也可能是问卜者自己的某个面向）
+const COURT_ROLE = {
+  侍从: '一个刚起步的人，或一条才到的消息',
+  骑士: '一个冲在前面、把事情推动起来的人',
+  王后: '一个在后面兜住、照顾全局的人',
+  国王: '一个说了算、握着资源或权力的人',
+}
+// 逆位四读法（TABI《Reading Reversals》整理的四类：受阻延迟 / 反向 / 阴影面 / 内化）
+// 这里只用三类可确定判定的，且写明判据：
+//   · 全盘逆位占一半以上 → 整盘按「内化」读（先在你自己身上找答案）
+//   · 宫廷牌 / 数字 6–10 的小牌 → 阴影面（用过头或拧了方向）
+//   · 其余（大牌、Ace–5）→ 受阻 / 延迟（力量在，没通）
+const REVERSED_TEXT = {
+  blocked: '逆位按「受阻 / 延迟」读：这股力量本身在，只是被什么挡住了，先把卡点挪开，不必急着加码',
+  shadow: '逆位按「阴影面」读：这股力量被用过了头或拧了方向，收一点比再加码有用',
+  internal: '逆位按「内化」读：这一张说的不是外面出了什么事，而是你心里那部分还没说出口的东西',
+}
+function reversedMode(card, nameZh, revRatio) {
+  if (revRatio >= 0.5) return 'internal'
+  if (COURT_NAMES.some((k) => String(nameZh).endsWith(k))) return 'shadow'
+  if (card && card.kind === 'major') return 'blocked'
+  const num = Number(card && card.number) || 0
+  return num >= 6 ? 'shadow' : 'blocked'
+}
+
+// ── 逐张的方向要点与 Yes/Maybe/No（0.61.0）──────────────────────────
+// 数据来自 Deckaura tarot card meanings（MIT，DOI 10.5281/zenodo.19475329），
+// 由 tools/gen_domain.py 生成为 data/tarot-domain.json。
+// 大牌按牌 id 精确取，小牌按花色取；严格只作「这张在这个方向上大概指什么」，不另下结论。
+let DOMAIN_DATA = { yesNo: {}, domain: {} }
+const DIR_DOMAIN_KEY = { love: 'love', career: 'career', wealth: 'career', study: 'career' }
+const YN_SCORE = { Yes: 1, Maybe: 0, No: -1 }
+function loadDomain(dataDir) {
+  try {
+    DOMAIN_DATA = JSON.parse(fs.readFileSync(path.join(dataDir, 'data', 'tarot-domain.json'), 'utf-8'))
+    if (!DOMAIN_DATA || !DOMAIN_DATA.yesNo) DOMAIN_DATA = { yesNo: {}, domain: {} }
+  } catch {
+    DOMAIN_DATA = { yesNo: {}, domain: {} }   // 缺文件退化：只是没有这两栏，抽牌照常
+  }
+}
+function domainOfCard(card) {
+  const d = DOMAIN_DATA.domain || {}
+  if (!card) return null
+  return (card.kind === 'major' ? d[card.id] : d[card.suit]) || null
+}
 
 /** 富解读：返回段落数组（开场 / 逐张 / 结构 / 关键牌 / 建议 / 收尾） */
 export function richReading(result) {
@@ -547,6 +679,12 @@ export function richReading(result) {
   const dirLabel = DIRECTION_LABEL[dir]
   const dirFocus = DIRECTION_FOCUS[dir]
   const names = list.map((c) => c.card.name).join(' / ')
+  // 元素名与建议语按方向换词（0.60.4）：问财运时不再把「水」说成「情感与关系」
+  const nameOf = (e) => ((ELEMENT_NAME_BY_DIRECTION[dir] || ELEMENT_NAME_BY_DIRECTION.general)[e] || ELEM_NAME[e] || '')
+  const tipOf = (e) => ((ELEMENT_TIP_BY_DIRECTION[dir] || ELEMENT_TIP_BY_DIRECTION.general)[e] || ELEM_TIP[e] || '')
+  // 逆位读法要先知道整盘逆位比例（0.62.0），所以逐牌段之前先数一遍
+  const revNow = list.filter((c) => c.reversed).length
+  const revRatio = n > 1 ? revNow / n : 0
   const paras = []
 
   // ① 开场：所问 + 方向 + 象征系统声明
@@ -566,13 +704,17 @@ export function richReading(result) {
       const core = r.core ? `它的核心是「${r.core}」。` : ''
       const img = r.image ? `牌面上${r.image}，` : ''
       const ast = r.astro ? `它对应的占星位置是${r.astro}，` : ''
-      const el = r.element ? `${r.element}元素（${ELEM_NAME[r.element] || ''}）` : ''
+      const el = r.element ? `${r.element}元素（${nameOf(r.element)}）` : ''
       const oriNote = c.reversed
-        ? '逆位并不等于凶，更像这股力量还没顺过来，或用力过了头'
+        ? REVERSED_TEXT[reversedMode(c.card, c.card.name, revRatio)]
         : '正位，这股力量目前是通的'
       const guide = (POS_GUIDE[result.spread] || {})[c.position] || ''
       const posHint = guide ? `（${guide}）` : ''
-      return `${c.position}${posHint}是「${c.card.name}」${c.orientation}：${kws}。${img}${ast}${el ? `落在${el}，` : ''}${core}${oriNote}。`
+      // 方向要点（只有 love / career / wealth / study 有，按 Deckaura 口径）
+      const domKey = DIR_DOMAIN_KEY[dir]
+      const dom = domKey ? domainOfCard(c.card) : null
+      const domLine = (dom && dom[domKey]) ? `在${dirLabel}上，它说的是「${dom[domKey]}」。` : ''
+      return `${c.position}${posHint}是「${c.card.name}」${c.orientation}：${kws}。${img}${ast}${el ? `落在${el}，` : ''}${core}${oriNote}。${domLine}`
     })
     paras.push(lines.join(''))
   }
@@ -592,23 +734,60 @@ export function richReading(result) {
   const heavy = dominant && elementCount[dominant] * 2 >= n
   const majorHalf = majorCount * 2 >= n
   const courtCount = list.filter((c) => COURT_NAMES.some((k) => c.card.name.endsWith(k))).length
+  const courts = list.filter((c) => COURT_NAMES.some((k) => c.card.name.endsWith(k)))
   const pct = Math.round((majorCount / n) * 100)
   const distribution = present.map((e) => `${e}×${elementCount[e]}`).join('、')
+
+  // 元素尊贵（0.62.0）：相邻两两比元素 —— 友伴 / 同元素 / 敌对
+  const adj = []
+  for (let i = 0; i < n - 1; i += 1) {
+    const a = (list[i].rich && list[i].rich.element) || ''
+    const b = (list[i + 1].rich && list[i + 1].rich.element) || ''
+    if (a && b) adj.push({ a, b, rel: ELEM_PAIR[a + b] || '', l: list[i].card.name, r: list[i + 1].card.name })
+  }
+  const friends = adj.filter((x) => x.rel === 'friend')
+  const enemies = adj.filter((x) => x.rel === 'enemy')
+  const sames = adj.filter((x) => x.rel === 'same')
+  let dignity = ''
+  if (adj.length) {
+    dignity = `相邻牌的元素关系（黄金黎明口径：火–风、水–土为友伴，互相滋养；火–水、风–土为敌，互相削弱；同元素互相加强）：共 ${adj.length} 对`
+    if (friends.length) dignity += `，${friends.length} 对友伴`
+    if (sames.length) dignity += `，${sames.length} 对同元素（能量加倍）`
+    if (enemies.length) {
+      dignity += `，${enemies.length} 对敌对——最明显的一处是「${enemies[0].l}」与「${enemies[0].r}」（${enemies[0].a}克${enemies[0].b}）`
+    } else {
+      dignity += '，没有敌对组合'
+    }
+    dignity += '。'
+  }
+
+  const courtLine = courts.length
+    ? `宫廷牌 ${courts.length} 张：${courts.map((c) => {
+      const rank = COURT_NAMES.find((k) => c.card.name.endsWith(k)) || ''
+      return `「${c.card.name}」像${COURT_ROLE[rank] || '一个具体的人'}`
+    }).join('；')}。`
+    : '这盘没有宫廷牌：不指向具体某个人，更多是情势本身在推。'
+
   paras.push([
     `${n} 张里有 ${majorCount} 张大阿卡纳（占 ${pct}%），${majorHalf
       ? '达到或超过半数，说明这是「主题层面的大事」，牵动的多半是方向与阶段，而不是细节执行'
       : '不到半数，重点更偏日常层面的推进，先看具体的人与事'}。`,
     `元素分布：${distribution || '无'}（大牌按黄金黎明的元素归属计入，仅作象征参考）；${missing.length
-      ? `缺${missing.map((e) => `${e}（${ELEM_NAME[e]}）`).join('、')}，这一块容易被忽略`
+      ? `缺${missing.map((e) => `${e}（${nameOf(e)}）`).join('、')}，这一块容易被忽略`
       : '四种元素都在，配比还算均衡'}${heavy ? `。${dominant}偏旺，这股力量用得过头会压住别的部分` : ''}。`,
-    `宫廷牌 ${courtCount} 张，${courtCount
-      ? '说明局面里有具体的人（也可能是你某个侧面的状态）在推动'
-      : '没有明显人格化的角色，事情更靠情势本身在走'}；正逆位 ${upCount} 正 ${revCount} 逆，${upCount > revCount
+    dignity,
+    courtLine,
+    `正逆位 ${upCount} 正 ${revCount} 逆，${upCount > revCount
       ? '整体偏顺，逆位那张是全盘的关节'
-      : upCount === revCount ? '顺逆各半，正处在拉扯与转换中' : '阻力偏多，先把卡住的部分读透，再谈推进'}。`,
-  ].join(''))
+      : upCount === revCount ? '顺逆各半，正处在拉扯与转换中' : '阻力偏多，先把卡住的部分读透，再谈推进'}${revRatio >= 0.5
+      ? '。逆位过半，按「内化」读这一盘：先在你自己身上找答案，别急着怪外面'
+      : ''}。`,
+  ].filter(Boolean).join(''))
 
-  // ④ 关键牌：第一张大阿卡纳；否则第一张逆位；否则第一张
+  // ④ 方向读法（0.60.4）：让方向真的参与解读，而不只是开场贴个标签
+  paras.push(DIRECTION_NOTE[dir]({ missing, dominant, elName: nameOf }))
+
+  // ⑤ 关键牌：第一张大阿卡纳；否则第一张逆位；否则第一张
   const majorCard = list.find((c) => c.card.kind === 'major')
   const revCard = list.find((c) => c.reversed)
   const key = majorCard || revCard || list[0]
@@ -620,17 +799,47 @@ export function richReading(result) {
   const keyCore = (key.rich && key.rich.core) ? `，${key.rich.core}` : ''
   paras.push(`全盘的关节是「${key.card.name}」（${key.position}·${key.orientation}）${keyCore}。${keyReason}；其余几张可以看作它在不同位置上的回声。`)
 
-  // ⑤ 建议：2-3 条可执行
+  // ⑥ 叙事线（三张牌阵专用，0.62.0）：过去 → 现在 → 未来 连成一条，而不是三张各说各的
+  if (result.spread === 'three' && n === 3) {
+    const kw = (c) => ((c.meaning && c.meaning.keywords) || [])[0] || c.card.name
+    paras.push(`顺着「过去 → 现在 → 未来」连起来看：${kw(list[0])} 走到 ${kw(list[1])}，再落到 ${kw(list[2])}——这不是三件独立的事，是同一条线上的三段；中间那段要是让你眼熟，多半就是眼下该动的地方。`)
+  }
+
+  // ⑥ 倾向（Yes / Maybe / No）：逐张值来自 Deckaura 数据集，逆位反号。
+  //    它只回答「大概顺不顺」，不替人决定；没有数据文件时整段不出现。
+  let score = 0
+  let ynYes = 0
+  let ynNo = 0
+  let ynMaybe = 0
+  for (const c of list) {
+    const v = (DOMAIN_DATA.yesNo || {})[c.card.id] || ''
+    let s = YN_SCORE[v] === undefined ? 0 : YN_SCORE[v]
+    if (c.reversed) s = -s
+    if (s > 0) ynYes += 1
+    else if (s < 0) ynNo += 1
+    else ynMaybe += 1
+    score += s
+  }
+  if (ynYes + ynNo + ynMaybe) {
+    const verdict = score >= 2 ? '偏「是」，这条路大体走得通'
+      : score <= -2 ? '偏「否」，现在这条路阻力更大'
+        : '看条件，成不成取决于前面提的那几个卡点'
+    const signed = score > 0 ? `+${score}` : String(score)
+    paras.push(`倾向：按这 ${n} 张的 Yes / Maybe / No 算（逆位反号），${ynYes} 张支持、${ynNo} 张反对、${ynMaybe} 张看条件，合计 ${signed}，${verdict}。这一栏只回答「大概顺不顺」，具体怎么做还是看上面几张。`)
+  }
+
+  // ⑥ 建议：2-3 条可执行（缺元素的说法按方向取词）
   const tips = []
   if (revCard) tips.push(`先把「${revCard.card.name}」逆位指出的卡点处理掉（${(revCard.meaning && revCard.meaning.keywords || []).join('、')}），暂时不要加码推进`)
   if (majorHalf) tips.push('把问题从「怎么办」换成「要不要」：先定方向，方法再慢慢补')
   else tips.push('把注意力放回能立刻做的小事上，先动一件，再看牌面怎么变')
-  if (missing.length) tips.push(`补一点${missing[0]}的力量：${ELEM_TIP[missing[0]]}`)
+  if (missing.length) tips.push(`补一点${missing[0]}的力量：${tipOf(missing[0])}`)
   else if (heavy) tips.push(`${dominant}已经偏旺，${ELEM_WARN[dominant]}`)
   const adviceCard = list.find((c) => c.position === '建议')
   if (adviceCard) tips.push(`把「${adviceCard.card.name}」${adviceCard.orientation}的关键词（${(adviceCard.meaning && adviceCard.meaning.keywords || []).join('、')}）当作接下来一周的小练习`)
   const picked = tips.slice(0, 3)
-  paras.push(`建议：其一，${picked[0]}；其二，${picked[1]}${picked[2] ? `；其三，${picked[2]}` : ''}。`)
+  // 逐条拼接而不是写死「其一/其二」：建议不足三条时不会印出 undefined
+  paras.push(`建议：${picked.map((t, i) => `${['其一', '其二', '其三'][i]}，${t}`).join('；')}。`)
 
   // ⑥ 收尾：免责
   paras.push('牌是镜子，照出的是你此刻的状态与盲点，不是命运的判决书。涉及医疗、法律、财务等重大决定，请务必咨询对应的专业人士，牌面只用来帮你把问题问清楚。')

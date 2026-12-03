@@ -1,0 +1,200 @@
+{
+  "dataVersion": "2026-12-02",
+  "source": {
+    "name": "Deckaura tarot card meanings",
+    "url": "https://huggingface.co/datasets/Blacik/deckaura-tarot-card-meanings",
+    "doi": "10.5281/zenodo.19475329",
+    "license": "MIT",
+    "note": "yes_or_no 逐张原样；love / career 按其 love_meaning / career_meaning 精简译写"
+  },
+  "yesNo": {
+    "major-00": "Yes",
+    "major-01": "Yes",
+    "major-02": "Yes",
+    "major-03": "Yes",
+    "major-04": "Yes",
+    "major-05": "Yes",
+    "major-06": "Yes",
+    "major-07": "Yes",
+    "major-08": "Yes",
+    "major-09": "Maybe",
+    "major-10": "Yes",
+    "major-11": "Yes",
+    "major-12": "Maybe",
+    "major-13": "Maybe",
+    "major-14": "Yes",
+    "major-15": "No",
+    "major-16": "No",
+    "major-17": "Yes",
+    "major-18": "Maybe",
+    "major-19": "Yes",
+    "major-20": "Yes",
+    "major-21": "Yes",
+    "wands-01": "Yes",
+    "wands-02": "Yes",
+    "wands-03": "Yes",
+    "wands-04": "Yes",
+    "wands-05": "No",
+    "wands-06": "Yes",
+    "wands-07": "Maybe",
+    "wands-08": "Yes",
+    "wands-09": "Maybe",
+    "wands-10": "No",
+    "wands-11": "Yes",
+    "wands-12": "Yes",
+    "wands-13": "Yes",
+    "wands-14": "Yes",
+    "cups-01": "Yes",
+    "cups-02": "Yes",
+    "cups-03": "Yes",
+    "cups-04": "No",
+    "cups-05": "No",
+    "cups-06": "Yes",
+    "cups-07": "Maybe",
+    "cups-08": "Maybe",
+    "cups-09": "Yes",
+    "cups-10": "Yes",
+    "cups-11": "Yes",
+    "cups-12": "Yes",
+    "cups-13": "Yes",
+    "cups-14": "Yes",
+    "swords-01": "Yes",
+    "swords-02": "Maybe",
+    "swords-03": "No",
+    "swords-04": "Maybe",
+    "swords-05": "No",
+    "swords-06": "Yes",
+    "swords-07": "No",
+    "swords-08": "No",
+    "swords-09": "No",
+    "swords-10": "No",
+    "swords-11": "Yes",
+    "swords-12": "Yes",
+    "swords-13": "Yes",
+    "swords-14": "Yes",
+    "pentacles-01": "Yes",
+    "pentacles-02": "Maybe",
+    "pentacles-03": "Yes",
+    "pentacles-04": "Maybe",
+    "pentacles-05": "No",
+    "pentacles-06": "Yes",
+    "pentacles-07": "Maybe",
+    "pentacles-08": "Yes",
+    "pentacles-09": "Yes",
+    "pentacles-10": "Yes",
+    "pentacles-11": "Yes",
+    "pentacles-12": "Yes",
+    "pentacles-13": "Yes",
+    "pentacles-14": "Yes"
+  },
+  "domain": {
+    "major-00": {
+      "love": "新的心动，说走就走",
+      "career": "新路子，先迈出一步"
+    },
+    "major-01": {
+      "love": "有吸引力，敢主动开口",
+      "career": "手上的活变成机会"
+    },
+    "major-02": {
+      "love": "没说出口的那点感觉",
+      "career": "凭直觉，也留一手"
+    },
+    "major-03": {
+      "love": "被照顾、被滋养",
+      "career": "慢慢养出来的成果"
+    },
+    "major-04": {
+      "love": "有担当的稳定",
+      "career": "主管位，要拍板"
+    },
+    "major-05": {
+      "love": "承诺与名分",
+      "career": "体系里的位置，找个带你的"
+    },
+    "major-06": {
+      "love": "契合，但要选一边",
+      "career": "重要的合作，得取舍"
+    },
+    "major-07": {
+      "love": "主动推进，别拖着",
+      "career": "有野心，冲一段"
+    },
+    "major-08": {
+      "love": "耐心压住脾气",
+      "career": "扛得住，慢慢磨"
+    },
+    "major-09": {
+      "love": "先弄清自己要什么",
+      "career": "独自钻研，先把方向想清"
+    },
+    "major-10": {
+      "love": "时机自己在转",
+      "career": "行情变了，机会来得突然"
+    },
+    "major-11": {
+      "love": "公平对等，账要算清",
+      "career": "合约与合规，讲道理"
+    },
+    "major-12": {
+      "love": "先停一停，换个视角",
+      "career": "暂停，换个干法"
+    },
+    "major-13": {
+      "love": "旧的那一段要结束",
+      "career": "收尾与转型"
+    },
+    "major-14": {
+      "love": "磨合节奏",
+      "career": "工作与生活要平衡"
+    },
+    "major-15": {
+      "love": "上瘾式的依赖",
+      "career": "被利益捆住，走不掉"
+    },
+    "major-16": {
+      "love": "一次掀翻，藏不住了",
+      "career": "突然的变动，推倒重建"
+    },
+    "major-17": {
+      "love": "疗愈，有盼头",
+      "career": "灵感来了，想做理想的活"
+    },
+    "major-18": {
+      "love": "猜疑，看不清对方",
+      "career": "信息不明，靠直觉走"
+    },
+    "major-19": {
+      "love": "明朗坦荡，不藏了",
+      "career": "成果被人看见"
+    },
+    "major-20": {
+      "love": "旧账要算，或再来一次",
+      "career": "重要决定，重新评估"
+    },
+    "major-21": {
+      "love": "一段圆满，告一段落",
+      "career": "阶段性完成"
+    },
+    "wands": {
+      "love": "热度与冲动",
+      "career": "动力与推进"
+    },
+    "cups": {
+      "love": "情绪与亲密",
+      "career": "人际与感受"
+    },
+    "swords": {
+      "love": "沟通与争执",
+      "career": "判断与冲突"
+    },
+    "pentacles": {
+      "love": "现实条件：钱、房子、日子",
+      "career": "实收与资源"
+    }
+  },
+  "domainScope": {
+    "major": "按牌 id 精确取",
+    "minor": "按花色取（wands / cups / swords / pentacles）"
+  }
+}

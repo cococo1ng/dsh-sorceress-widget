@@ -60,10 +60,10 @@ const sfx = count('plugin/assets/sfx', '.mp3')
 ok('立绘 18 张', poses === 18, poses)
 ok('UI 素材 8 件', ui === 8, ui)
 ok('牌面 78 张', cards === 78, cards)
-ok('音效 16 路', sfx === 16, sfx)
+ok('音效 18 路（塔罗 5 + 播报 3 + 骑帚起落 2 + 音景 8）', sfx === 18, sfx)
 ok('LICENSE-ASSETS 写 18 张立绘', read('plugin/LICENSE-ASSETS').includes('18 张立绘'))
 ok('LICENSE-ASSETS 写 8 张界面素材', read('plugin/LICENSE-ASSETS').includes('8 张界面素材'))
-ok('NOTICE 列了 16 路音效', (read('plugin/NOTICE.md').match(/\.mp3/g) || []).length >= 16)
+ok('NOTICE 列了 18 路音效', (read('plugin/NOTICE.md').match(/\.mp3/g) || []).length >= 18)
 
 // ── 7. 根 assets 与 plugin/assets 清单一致 ──
 const listFiles = (dir) => fs.readdirSync(P(dir), { recursive: true })

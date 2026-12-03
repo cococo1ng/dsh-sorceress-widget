@@ -130,23 +130,30 @@ const eng = createEngine(HERE)
 
 // ── 6. 与客户端抽取引擎交叉验证（同种子同结果，D 层铁律）────────
 function loadClientEngine() {
-  const src = fs.readFileSync(path.join(ROOT, 'src', 'client.template.js'), 'utf8')
+  // 开发树里读模板（带占位符，需要替换）；发布压缩包里没有 src/，
+  // 退回到已构建的 client.js —— 占位符此时早已内联，直接取工程区间即可。
+  const tpl = path.join(ROOT, 'src', 'client.template.js')
+  const fromTpl = fs.existsSync(tpl)
+  const src = fs.readFileSync(fromTpl ? tpl : path.join(HERE, 'client.js'), 'utf8')
   const from = src.indexOf('factory(require) {')
   const to = src.indexOf('function Widget() {')
   let region = src.slice(from + 'factory(require) {'.length, to)
-  const readJson = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', n), 'utf8'))
-  const stubs = {
-    __SRS_VERSION__: '0.0.0-test',
-    __DECK_JSON__: JSON.stringify(readJson('deck.json')),
-    __TAROT_JSON__: JSON.stringify(readJson('tarot.json')),
-    __TAROT_RICH_JSON__: JSON.stringify(readJson('tarot-rich.json')),
-    __HORO_JSON__: JSON.stringify(readJson('horoscope.json')),
-    __EMPATHY_JSON__: JSON.stringify(readJson('empathy.json')),
-    __HIT_BOXES__: '{}',
-    __LAYOUT__: '{"rootW":1,"rootH":1}',
-    __DESIGN_TOKENS__: '{"colors":{},"fonts":[12,14,16,20],"space":[4,8,12]}',
+  if (fromTpl) {
+    const readJson = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', n), 'utf8'))
+    const stubs = {
+      __SRS_VERSION__: '0.0.0-test',
+      __DECK_JSON__: JSON.stringify(readJson('deck.json')),
+      __TAROT_JSON__: JSON.stringify(readJson('tarot.json')),
+      __TAROT_RICH_JSON__: JSON.stringify(readJson('tarot-rich.json')),
+      __TAROT_DOMAIN_JSON__: JSON.stringify(readJson('tarot-domain.json')),
+      __HORO_JSON__: JSON.stringify(readJson('horoscope.json')),
+      __EMPATHY_JSON__: JSON.stringify(readJson('empathy.json')),
+      __HIT_BOXES__: '{}',
+      __LAYOUT__: '{"rootW":1,"rootH":1}',
+      __DESIGN_TOKENS__: '{"colors":{},"fonts":[12,14,16,20],"space":[4,8,12]}',
+    }
+    for (const [k, v] of Object.entries(stubs)) region = region.split(k).join(v)
   }
-  for (const [k, v] of Object.entries(stubs)) region = region.split(k).join(v)
   const store = new Map()
   globalThis.window = {
     localStorage: {
@@ -218,13 +225,18 @@ const C = loadClientEngine()
   ok('交叉：星座卡幸运一致', JSON.stringify(hc.lucky) === JSON.stringify({ color: cc.color, number: cc.number, slot: cc.slot }))
 
   // ── 富解读交叉：宿主 richReading 与客户端 richReading 逐段一致 ──
-  // 客户端 richReading(picks, spread, question, direction) 吃的是 { card:{id,name_zh,kind}, reversed, meaning, position }，
-  // 宿主吃的是 drawSpread 结果。这里把宿主结果转成客户端形状再比。
+  // 客户端 richReading(picks, spread, question, direction) 吃的是 { card, reversed, meaning, position }，
+  // card 必须是完整的 DECK 卡（方向要点要用 suit 取域数据）；宿主吃的是 drawSpread 结果。
   for (const [spread, seed] of [['three', 42], ['five', 11], ['relation', 22], ['celtic', 7], ['either', 33], ['one', 5]]) {
     const host = eng.drawSpread(spread, { seed, question: '交叉校验', direction: 'wealth' })
     const hostParas = richReading(host)
     const clientParas = C.richReading(
-      host.cards.map((c) => ({ card: { id: c.card.id, name_zh: c.card.name, kind: c.card.kind }, reversed: c.reversed, meaning: c.meaning, position: c.position })),
+      host.cards.map((c) => ({
+        card: C.DECK.cards.find((x) => x.id === c.card.id) || { id: c.card.id, name_zh: c.card.name, kind: c.card.kind },
+        reversed: c.reversed,
+        meaning: c.meaning,
+        position: c.position,
+      })),
       spread, '交叉校验', 'wealth',
     )
     ok('交叉富解读 ' + spread + '：段数一致', hostParas.length === clientParas.length, [hostParas.length, clientParas.length])

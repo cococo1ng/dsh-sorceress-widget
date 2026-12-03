@@ -116,6 +116,10 @@ window.__ModuleLoader__.load({
       cost: '__SFX_COST__',
       ask: '__SFX_ASK__',
       approve: '__SFX_APPROVE__',
+      // 骑帚起落（0.60.1 / 0.60.2）：原来落地借 collect（翻书页）、起飞借 bell（结果铃），
+      // 听感都跟塔罗那几路撞；现在是一对同族的 whoosh wind
+      land: '__SFX_LAND__',
+      takeoff: '__SFX_TAKEOFF__',
     };
 
     // 姿态的中文名（配置页「人物」块用；键与 POSES 一致）
@@ -211,6 +215,8 @@ window.__ModuleLoader__.load({
     const TAROT = __TAROT_JSON__;
     // 逐张富数据（core/element/astro/image，来自 kuitan RWS 库）；只用于富解读呈现，不参与抽牌
     const TAROT_RICH = __TAROT_RICH_JSON__;
+    // 逐张的方向要点（love / career）与 Yes/Maybe/No，来自 Deckaura 数据集（MIT，见 NOTICE）
+    const TAROT_DOMAIN = __TAROT_DOMAIN_JSON__;
     const HORO = __HORO_JSON__;
     const EMPATHY = __EMPATHY_JSON__;
 
@@ -383,6 +389,15 @@ window.__ModuleLoader__.load({
         '这张牌的意思，过几天你会更懂。',
         '牌说完了，我说的不一定对。',
       ],
+      // 骑帚飞行：起飞一句、落地一句都从这里抽，短句，不盖风声
+      fly: [
+        '上去一圈，很快回来。',
+        '抓稳了，别看下面。',
+        '风大，帽子压好。',
+        '从上面看，这些事都没那么大。',
+        '绕一圈就落地，等我。',
+        '扫把认得路，我认得你。',
+      ],
       // 自我关怀：不安慰、不打气，只是陪着。深夜与久坐时用得多。
       care: [
         '你已经撑很久了，先坐一下。',
@@ -401,7 +416,7 @@ window.__ModuleLoader__.load({
     };
 
     // 可编辑台词：玩家改过的优先，没改过用内置
-    const LINE_GROUPS = [['idle', '闲置自语'], ['ask', '被搭话'], ['shuffle', '洗牌'], ['spread', '摊牌'], ['draw', '抽牌'], ['flip', '翻牌'], ['done', '收尾'], ['care', '自我关怀']];
+    const LINE_GROUPS = [['idle', '闲置自语'], ['ask', '被搭话'], ['fly', '骑帚'], ['shuffle', '洗牌'], ['spread', '摊牌'], ['draw', '抽牌'], ['flip', '翻牌'], ['done', '收尾'], ['care', '自我关怀']];
 
     function linesFor(cfg, group) {
       const custom = (cfg && cfg.lines && cfg.lines[group]) || null;
@@ -500,6 +515,14 @@ window.__ModuleLoader__.load({
         'width:var(--srs-w);height:var(--srs-h);}',
         '.srs-stage{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;',
         'transform-origin:50% 92%;transition:transform .18s ease-out}',
+        // 骑帚飞行（0.60.0）：飞行时 stage 由 rAF 逐帧改 transform，必须关掉这 0.18s 的 transition ——
+        // 否则每一帧都被缓动再拖一次，人物会糊成一条拖影；呼吸动画也一并停（它动的是 translate，会跟飞行抢）。
+        '.srs-root.srs-flying .srs-stage{transition:none;will-change:transform;z-index:4}',
+        '.srs-root.srs-flying .srs-sprite{animation:none}',
+        // 飞行时不带气泡：气泡是 root 的子节点、不跟 stage 走，人飞走了它还在角落里悬着
+        // （青云剑仙的御剑同样是飞行期间不出气泡）。落地那一刻再说话。
+        '.srs-root.srs-flying .srs-bubble{opacity:0;transition:none}',
+        '.srs-root.srs-flying .srs-sprite.is-on{filter:drop-shadow(0 0 14px rgba(201,164,92,.45)) brightness(1.03)}',
         '.srs-sprite{position:absolute;bottom:0;left:50%;transform:translateX(-50%);',
         // 硬切：14 张立绘叠在同一位置，做 opacity 交叉会让两张同时半透明、互相透出，看着闪一下
         // 呼吸动画常驻在立绘上（不跟着姿态 class 增删走，否则切姿势时动画 restart、位置跳一下）；
@@ -1922,6 +1945,104 @@ window.__ModuleLoader__.load({
       风: '想得太多，记得回到事实和身体',
       土: '别太保守到错过窗口',
     };
+    // 方向语汇（0.60.4）：塔罗本位里「水＝情感与关系」，问财运/事业时这句会被读成感情问题；
+    // 元素名、缺元素的建议、方向读法都按方向换词，general / love 保留本位说法。
+    // 与宿主 srs-engine.mjs 的 ELEMENT_NAME_BY_DIRECTION / ELEMENT_TIP_BY_DIRECTION / DIRECTION_NOTE 逐字一致。
+    const ELEMENT_NAME_BY_DIRECTION = {
+      general: { 火: '热情与行动', 水: '情感与关系', 风: '思维与沟通', 土: '现实与资源' },
+      wealth: { 火: '行动与决断', 水: '资金与人情的流动', 风: '信息与判断', 土: '现金流与预算' },
+      career: { 火: '推进力与主动性', 水: '人际与情绪成本', 风: '方案与沟通', 土: '执行与交付' },
+      love: { 火: '热情与主动', 水: '情感与关系', 风: '沟通与理解', 土: '现实与承诺' },
+      health: { 火: '体力与代谢', 水: '睡眠与情绪', 风: '呼吸与神经', 土: '肠胃与作息' },
+      study: { 火: '动力与冲刺', 水: '兴趣与专注', 风: '理解与记忆', 土: '练习与积累' },
+      travel: { 火: '行动与决断', 水: '心情与变数', 风: '路线与信息', 土: '预算与行程' },
+    };
+    const ELEMENT_TIP_BY_DIRECTION = {
+      general: {
+        火: '先做一件让自己动起来的小事，别等状态',
+        水: '给情绪留出说话的时间，别急着讲道理',
+        风: '把想法写下来再判断，别只在脑子里绕',
+        土: '落成一个可执行的步骤，写明时间和预算',
+      },
+      wealth: {
+        火: '该出手时别磨蹭，但先算清最坏情况下的损失',
+        水: '别让情绪替你决定花钱与借钱，先记三天账',
+        风: '把收支摊成一张表，用数字而不是感觉下判断',
+        土: '先写一份现金流表：额度、回款时点、备用金分三栏',
+      },
+      career: {
+        火: '该争的位置主动去争，别等着被发现',
+        水: '把人际与情绪成本算进去，再决定这件事值不值得硬顶',
+        风: '把方案压成两页纸，一页讲价值，一页讲路径',
+        土: '把交付标准和时间点落到具体产物上，别停在「推进中」',
+      },
+      love: {
+        火: '想说的话直接说，别用试探代替表达',
+        水: '给情绪留出说话的时间，别急着讲道理',
+        风: '把期待说成一句能被听懂的话，而不是让对方猜',
+        土: '把「以后」落成一个具体安排，关系才不悬着',
+      },
+      health: {
+        火: '先把睡眠和作息稳住，别靠硬撑',
+        水: '让情绪有出口，别都压在身体上',
+        风: '把担心写下来，分成能处理与不能处理两栏',
+        土: '把吃、动、睡做成三件可重复的小事',
+      },
+      study: {
+        火: '先开个头，五分钟也算开始',
+        水: '顺着兴趣走，别靠意志力硬耗',
+        风: '讲给别人听一遍，比再读一遍管用',
+        土: '把练习量写成每天的具体页数或题数',
+      },
+      travel: {
+        火: '定下出发窗口就别再改，越拖越走不成',
+        水: '把心情与同行者的状态算进计划里',
+        风: '路线与备选方案写清楚，留一条退路',
+        土: '把预算和证件提前一周落到清单上',
+      },
+    };
+    // 元素尊贵（Elemental Dignities，0.62.0）：黄金黎明 Book T 口径 —— 火–风、水–土为友伴；
+    // 火–水、风–土为敌；同元素互相加强。相邻两两比较，统计成一句写进结构段。
+    const ELEM_PAIR = {
+      火火: 'same', 水水: 'same', 风风: 'same', 土土: 'same',
+      火风: 'friend', 风火: 'friend', 水土: 'friend', 土水: 'friend',
+      火水: 'enemy', 水火: 'enemy', 风土: 'enemy', 土风: 'enemy',
+    };
+    const COURT_ROLE = {
+      侍从: '一个刚起步的人，或一条才到的消息',
+      骑士: '一个冲在前面、把事情推动起来的人',
+      王后: '一个在后面兜住、照顾全局的人',
+      国王: '一个说了算、握着资源或权力的人',
+    };
+    // 逆位四读法（TABI《Reading Reversals》）：只用三类可确定判定的
+    // 全盘逆位过半 → 内化；宫廷牌 / 数字 6–10 的小牌 → 阴影面；其余 → 受阻延迟
+    const REVERSED_TEXT = {
+      blocked: '逆位按「受阻 / 延迟」读：这股力量本身在，只是被什么挡住了，先把卡点挪开，不必急着加码',
+      shadow: '逆位按「阴影面」读：这股力量被用过了头或拧了方向，收一点比再加码有用',
+      internal: '逆位按「内化」读：这一张说的不是外面出了什么事，而是你心里那部分还没说出口的东西',
+    };
+    function reversedMode(card, nameZh, revRatio) {
+      if (revRatio >= 0.5) return 'internal';
+      if (COURT_NAMES.some((k) => String(nameZh).endsWith(k))) return 'shadow';
+      if (card && card.kind === 'major') return 'blocked';
+      const num = Number(card && card.number) || 0;
+      return num >= 6 ? 'shadow' : 'blocked';
+    }
+    const DIRECTION_NOTE = {
+      general: () => '这盘不指向单一领域：把每张牌的关键词换回你最近在忙的那件事，通常就通了。',
+      wealth: (c) => '钱的事拆成三段对：哪张说来钱的路子（进项），哪张说漏财的口子（支出），哪张说该停手的时点。'
+        + (c.missing.length ? '这盘缺' + c.missing.map((e) => e + '（' + c.elName(e) + '）').join('、') + '——这一块你多半还没算进账里。' : '四种元素都在，进与出至少都被摆到了台面上。'),
+      career: (c) => '位置比努力更值得先看：牌上说的「推力」在你的处境里是哪个具体的人、哪次会议、哪个时间点。'
+        + (c.missing.length ? '缺' + c.missing.map((e) => e + '（' + c.elName(e) + '）').join('、') + '，说明' + c.missing[0] + '这一环还没到位。' : '四种元素都在，位置与执行都不缺，缺的往往只是决心。'),
+      love: (c) => '看两个人之间的力与期待是否对得上：把每张牌分别代入「你」「对方」「关系本身」三种视角读一遍，常常会读出两种不同的意思。'
+        + (c.missing.length ? '缺' + c.missing.map((e) => e + '（' + c.elName(e) + '）').join('、') + '，这一块通常是两个人没说开的地方。' : '四种元素都在，这段关系里该有的东西大致齐了。'),
+      health: (c) => '牌只照状态，不作诊断：把关键词换成睡眠、饮食、体力、情绪四项，看哪一项被点到了。'
+        + (c.missing.length ? '缺' + c.missing.map((e) => e + '（' + c.elName(e) + '）').join('、') + '，这一项最容易被你忽略。' : '四项里没有明显缺口，问题多半在节奏而不是某一项。'),
+      study: (c) => '看专注与方法的走向：把关键词换成「动力、方法、练习量、卡点」四项，比笼统地问「能不能成」有用得多。'
+        + (c.missing.length ? '缺' + c.missing.map((e) => e + '（' + c.elName(e) + '）').join('、') + '，这一项是眼下最该补的。' : '四项都不缺，接下来比的是持续度。'),
+      travel: (c) => '看动身的时机与路上的变数：把关键词换成「窗口、预算、同行者、备选方案」四项来对。'
+        + (c.missing.length ? '缺' + c.missing.map((e) => e + '（' + c.elName(e) + '）').join('、') + '，出发前先补上这一项。' : '四项大致齐了，剩下的是定日子。'),
+    };
     const COURT_NAMES = ['侍从', '骑士', '王后', '国王'];
     const DIRECTION_LABEL = {
       general: '综合', wealth: '财运', career: '事业', love: '感情',
@@ -1938,6 +2059,14 @@ window.__ModuleLoader__.load({
     };
     function richOf(cardId) {
       return (TAROT_RICH && TAROT_RICH.cards && TAROT_RICH.cards[cardId]) || null;
+    }
+    // 方向要点与 Yes/Maybe/No（Deckaura 数据集，MIT）：大牌按 id、小牌按花色取
+    const DIR_DOMAIN_KEY = { love: 'love', career: 'career', wealth: 'career', study: 'career' };
+    const YN_SCORE = { Yes: 1, Maybe: 0, No: -1 };
+    function domainOfCard(card) {
+      const d = (TAROT_DOMAIN && TAROT_DOMAIN.domain) || {};
+      if (!card) return null;
+      return (card.kind === 'major' ? d[card.id] : d[card.suit]) || null;
     }
     // 牌阵位置表（factory 层）：抽牌页与富解读共用，与宿主 srs-engine.mjs 的 SPREADS.labels 逐字一致
     const SPREAD_LABEL = ['过去', '现在', '未来'];
@@ -1959,6 +2088,12 @@ window.__ModuleLoader__.load({
       const dirLabel = DIRECTION_LABEL[dir];
       const dirFocus = DIRECTION_FOCUS[dir];
       const names = list.map((c) => c.card.name_zh).join(' / ');
+      // 元素名与建议语按方向换词（0.60.4）
+      const nameOf = (e) => ((ELEMENT_NAME_BY_DIRECTION[dir] || ELEMENT_NAME_BY_DIRECTION.general)[e] || ELEM_NAME[e] || '');
+      const tipOf = (e) => ((ELEMENT_TIP_BY_DIRECTION[dir] || ELEMENT_TIP_BY_DIRECTION.general)[e] || ELEM_TIP[e] || '');
+      // 逆位读法要先知道整盘逆位比例（0.62.0），逐牌段之前先数一遍
+      const revNow = list.filter((c) => c.reversed).length;
+      const revRatio = n > 1 ? revNow / n : 0;
       const paras = [];
 
       paras.push((q ? '你问的是「' + q + '」' : '这次没有具体提问')
@@ -1975,14 +2110,18 @@ window.__ModuleLoader__.load({
           const core = r.core ? '它的核心是「' + r.core + '」。' : '';
           const img = r.image ? '牌面上' + r.image + '，' : '';
           const ast = r.astro ? '它对应的占星位置是' + r.astro + '，' : '';
-          const el = r.element ? r.element + '元素（' + (ELEM_NAME[r.element] || '') + '）' : '';
+          const el = r.element ? r.element + '元素（' + nameOf(r.element) + '）' : '';
           const oriNote = c.reversed
-            ? '逆位并不等于凶，更像这股力量还没顺过来，或用力过了头'
+            ? REVERSED_TEXT[reversedMode(c.card, c.card.name_zh, revRatio)]
             : '正位，这股力量目前是通的';
           const guide = ((POS_GUIDE[spread] || {})[c.position || (SPREAD_POS[spread] || [])[i]]) || '';
           const posName = c.position || (SPREAD_POS[spread] || [])[i] || ('第' + (i + 1) + '张');
+          // 方向要点（只有 love / career / wealth / study 有）
+          const domKey = DIR_DOMAIN_KEY[dir];
+          const dom = domKey ? domainOfCard(c.card) : null;
+          const domLine = (dom && dom[domKey]) ? '在' + dirLabel + '上，它说的是「' + dom[domKey] + '」。' : '';
           return posName + (guide ? '（' + guide + '）' : '') + '是「' + c.card.name_zh + '」'
-            + (c.reversed ? '逆位' : '正位') + '：' + kws + '。' + img + ast + (el ? '落在' + el + '，' : '') + core + oriNote + '。';
+            + (c.reversed ? '逆位' : '正位') + '：' + kws + '。' + img + ast + (el ? '落在' + el + '，' : '') + core + oriNote + '。' + domLine;
         });
         paras.push(lines.join(''));
       }
@@ -2003,19 +2142,56 @@ window.__ModuleLoader__.load({
       const courtCount = list.filter((c) => COURT_NAMES.some((k) => c.card.name_zh.endsWith(k))).length;
       const pct = Math.round((majorCount / n) * 100);
       const distribution = present.map((e) => e + '×' + elementCount[e]).join('、');
+      const courts = list.filter((c) => COURT_NAMES.some((k) => c.card.name_zh.endsWith(k)));
+
+      // 元素尊贵（0.62.0）：相邻两两比元素 —— 友伴 / 同元素 / 敌对
+      const adj = [];
+      for (let i = 0; i < n - 1; i += 1) {
+        const a = (richOf(list[i].card.id) || {}).element || '';
+        const b = (richOf(list[i + 1].card.id) || {}).element || '';
+        if (a && b) adj.push({ a, b, rel: ELEM_PAIR[a + b] || '', l: list[i].card.name_zh, r: list[i + 1].card.name_zh });
+      }
+      const friends = adj.filter((x) => x.rel === 'friend');
+      const enemies = adj.filter((x) => x.rel === 'enemy');
+      const sames = adj.filter((x) => x.rel === 'same');
+      let dignity = '';
+      if (adj.length) {
+        dignity = '相邻牌的元素关系（黄金黎明口径：火–风、水–土为友伴，互相滋养；火–水、风–土为敌，互相削弱；同元素互相加强）：共 ' + adj.length + ' 对';
+        if (friends.length) dignity += '，' + friends.length + ' 对友伴';
+        if (sames.length) dignity += '，' + sames.length + ' 对同元素（能量加倍）';
+        if (enemies.length) {
+          dignity += '，' + enemies.length + ' 对敌对——最明显的一处是「' + enemies[0].l + '」与「' + enemies[0].r + '」（' + enemies[0].a + '克' + enemies[0].b + '）';
+        } else {
+          dignity += '，没有敌对组合';
+        }
+        dignity += '。';
+      }
+
+      const courtLine = courts.length
+        ? '宫廷牌 ' + courts.length + ' 张：' + courts.map((c) => {
+          const rank = COURT_NAMES.find((k) => c.card.name_zh.endsWith(k)) || '';
+          return '「' + c.card.name_zh + '」像' + (COURT_ROLE[rank] || '一个具体的人');
+        }).join('；') + '。'
+        : '这盘没有宫廷牌：不指向具体某个人，更多是情势本身在推。';
+
       paras.push([
         n + ' 张里有 ' + majorCount + ' 张大阿卡纳（占 ' + pct + '%），' + (majorHalf
           ? '达到或超过半数，说明这是「主题层面的大事」，牵动的多半是方向与阶段，而不是细节执行'
           : '不到半数，重点更偏日常层面的推进，先看具体的人与事') + '。',
         '元素分布：' + (distribution || '无') + '（大牌按黄金黎明的元素归属计入，仅作象征参考）；' + (missing.length
-          ? '缺' + missing.map((e) => e + '（' + ELEM_NAME[e] + '）').join('、') + '，这一块容易被忽略'
+          ? '缺' + missing.map((e) => e + '（' + nameOf(e) + '）').join('、') + '，这一块容易被忽略'
           : '四种元素都在，配比还算均衡') + (heavy ? '。' + dominant + '偏旺，这股力量用得过头会压住别的部分' : '') + '。',
-        '宫廷牌 ' + courtCount + ' 张，' + (courtCount
-          ? '说明局面里有具体的人（也可能是你某个侧面的状态）在推动'
-          : '没有明显人格化的角色，事情更靠情势本身在走') + '；正逆位 ' + upCount + ' 正 ' + revCount + ' 逆，' + (upCount > revCount
+        dignity,
+        courtLine,
+        '正逆位 ' + upCount + ' 正 ' + revCount + ' 逆，' + (upCount > revCount
           ? '整体偏顺，逆位那张是全盘的关节'
-          : (upCount === revCount ? '顺逆各半，正处在拉扯与转换中' : '阻力偏多，先把卡住的部分读透，再谈推进')) + '。',
-      ].join(''));
+          : (upCount === revCount ? '顺逆各半，正处在拉扯与转换中' : '阻力偏多，先把卡住的部分读透，再谈推进')) + (revRatio >= 0.5
+          ? '。逆位过半，按「内化」读这一盘：先在你自己身上找答案，别急着怪外面'
+          : '') + '。',
+      ].filter(Boolean).join(''));
+
+      // 方向读法（0.60.4）：让方向真的参与解读，而不只是开场贴个标签
+      paras.push(DIRECTION_NOTE[dir]({ missing, dominant, elName: nameOf }));
 
       const majorCard = list.find((c) => c.card.kind === 'major');
       const revCard = list.find((c) => c.reversed);
@@ -2029,11 +2205,42 @@ window.__ModuleLoader__.load({
       const keyPos = key.position || (SPREAD_POS[spread] || [])[list.indexOf(key)] || ('第 ' + (list.indexOf(key) + 1) + ' 张');
       paras.push('全盘的关节是「' + key.card.name_zh + '」（' + keyPos + '·' + (key.reversed ? '逆位' : '正位') + '）' + keyCore + '。' + keyReason + '；其余几张可以看作它在不同位置上的回声。');
 
+      // 叙事线（三张牌阵专用，0.62.0）：过去 → 现在 → 未来 连成一条
+      if (spread === 'three' && n === 3) {
+        const kw = (c) => ((c.meaning && c.meaning.keywords) || [])[0] || c.card.name_zh;
+        paras.push('顺着「过去 → 现在 → 未来」连起来看：' + kw(list[0]) + ' 走到 ' + kw(list[1]) + '，再落到 '
+          + kw(list[2]) + '——这不是三件独立的事，是同一条线上的三段；中间那段要是让你眼熟，多半就是眼下该动的地方。');
+      }
+
+      // 倾向（Yes / Maybe / No）：逐张值来自 Deckaura 数据集，逆位反号；只回答「大概顺不顺」
+      let score = 0;
+      let ynYes = 0;
+      let ynNo = 0;
+      let ynMaybe = 0;
+      for (const c of list) {
+        const v = ((TAROT_DOMAIN && TAROT_DOMAIN.yesNo) || {})[c.card.id] || '';
+        let s = YN_SCORE[v] === undefined ? 0 : YN_SCORE[v];
+        if (c.reversed) s = -s;
+        if (s > 0) ynYes += 1;
+        else if (s < 0) ynNo += 1;
+        else ynMaybe += 1;
+        score += s;
+      }
+      if (ynYes + ynNo + ynMaybe) {
+        const verdict = score >= 2 ? '偏「是」，这条路大体走得通'
+          : score <= -2 ? '偏「否」，现在这条路阻力更大'
+            : '看条件，成不成取决于前面提的那几个卡点';
+        const signed = score > 0 ? '+' + score : String(score);
+        paras.push('倾向：按这 ' + n + ' 张的 Yes / Maybe / No 算（逆位反号），' + ynYes + ' 张支持、'
+          + ynNo + ' 张反对、' + ynMaybe + ' 张看条件，合计 ' + signed + '，' + verdict
+          + '。这一栏只回答「大概顺不顺」，具体怎么做还是看上面几张。');
+      }
+
       const tips = [];
       if (revCard) tips.push('先把「' + revCard.card.name_zh + '」逆位指出的卡点处理掉（' + ((revCard.meaning && revCard.meaning.keywords) || []).join('、') + '），暂时不要加码推进');
       if (majorHalf) tips.push('把问题从「怎么办」换成「要不要」：先定方向，方法再慢慢补');
       else tips.push('把注意力放回能立刻做的小事上，先动一件，再看牌面怎么变');
-      if (missing.length) tips.push('补一点' + missing[0] + '的力量：' + ELEM_TIP[missing[0]]);
+      if (missing.length) tips.push('补一点' + missing[0] + '的力量：' + tipOf(missing[0]));
       else if (heavy) tips.push(dominant + '已经偏旺，' + ELEM_WARN[dominant]);
       // 注意：客户端的 picks 没有 position 字段（位置由 SPREAD_POS 按序号给），
       // 所以这里必须用序号兜底，否则「建议位」那张永远找不到，建议会少一条。
@@ -2800,7 +3007,19 @@ window.__ModuleLoader__.load({
       React.useEffect(ensureStyle, []);
 
       const [cfg, setCfg] = React.useState(() => silenceAmbOnBoot(loadCfg()));
-      const [pose, setPose] = React.useState('idle-a');
+      const [pose, setPoseState] = React.useState('idle-a');
+      // 骑帚飞行（0.60.0）：飞行中只允许 'fly'。
+      // 闲置自语 / 打盹 / 抽牌流程的 setPose 散在十几处，逐个加判断必漏；
+      // 在唯一写入口拦一次 —— 谁也别想在她飞着的时候把她从扫把上拽下来。
+      const flyingRef = React.useRef(false);
+      const [flying, setFlying] = React.useState(false);
+      const setPose = React.useCallback((next) => {
+        if (flyingRef.current) {
+          const n = typeof next === 'function' ? next('fly') : next;
+          if (n !== 'fly') return;
+        }
+        setPoseState(next);
+      }, []);
       const poseRef = React.useRef('idle-a');       // 闲置定时器读它，不把 pose 放进依赖（否则每次换姿势都重置 5 分钟入睡计时）
       poseRef.current = pose;
       const [bubble, setBubble] = React.useState('');        // 台词文本：淡出期间也要留着
@@ -2928,6 +3147,8 @@ window.__ModuleLoader__.load({
       const nameRef = React.useRef(null);
 
       const rootRef = React.useRef(null);
+      const stageRef = React.useRef(null);      // 骑帚飞行逐帧改它的 transform，不走重渲染
+      const flightRef = React.useRef(0);        // rAF 句柄，0 = 没在飞
       const panelRef = React.useRef(null);
       const bodyRef = React.useRef(null);
       const menuRef = React.useRef(null);
@@ -3259,6 +3480,147 @@ window.__ModuleLoader__.load({
         stopEveryAudio('sfx');
       }, [stopSfx]);
 
+      // ── 骑帚飞行（0.60.0）──────────────────────────────────────────
+      // 与青云剑仙的「御剑」同一套做法：从当前位置起飞 → 绕屏幕中心飞 1.2 圈 → 飞回原位。
+      // 为什么用 rAF 改 transform 而不是 React state：每帧重渲染整个挂件太贵，
+      // 这里只动 stage 的 style.transform，起停各一次 setState 就够。
+      //
+      // 女巫这里比剑仙多两道夹取：① 扫把横着甩，立绘宽到 rootW 的 1.27 倍（fly 的 ar=0.8462 vs idle-a 0.5596），
+      // 半径必须按「骑帚那一张」的真实矩形算；② 每帧拿真实矩形再夹回视口 —— 带 6° 倾角旋转时包围盒会撑大。
+      const stopFlight = React.useCallback((restorePose) => {
+        if (flightRef.current) {
+          cancelAnimationFrame(flightRef.current);
+          flightRef.current = 0;
+        }
+        flyingRef.current = false;
+        setFlying(false);
+        const st = stageRef.current;
+        if (st) st.style.transform = '';      // 归还给 CSS（原本没有 transform，空串就是原位）
+        if (restorePose) setPose(cfgPoseRef.current);
+      }, []);
+
+      const startFlight = React.useCallback((opts) => {
+        if (flightRef.current || draggingRef.current) return false;   // 正在飞 / 正在拖：不重复起飞
+        const st = stageRef.current;
+        if (!st) return false;
+        const W = window.innerWidth;
+        const H = window.innerHeight;
+        const visEl = st.querySelector('.srs-sprite[data-pose="fly"]') || st.querySelector('.srs-sprite.is-on') || st;
+        const vis = visEl.getBoundingClientRect();
+        // 「只留水晶球」时 stage 是 display:none，矩形为 0，没得飞（配置页那个按钮此时点了也不动）
+        if (!vis.width || !vis.height) return false;
+        const vw = vis.width;
+        const vh = vis.height;
+        const cx = W / 2;
+        const cy = H * 0.44;
+        // 倾角 6°：旋转把包围盒撑大，横向多算 高·sin6°，竖向多算 宽/2·sin6°。
+        // 旋转原点在立绘底部中心，顶端离原点整整一个 vh，所以横向那一项不是半个。
+        const tiltRad = 6 * Math.PI / 180;
+        const padX = 22 + Math.sin(tiltRad) * vh;
+        const padY = 22 + Math.sin(tiltRad) * vw / 2;
+        const maxRx = Math.min(cx, W - cx) - vw / 2 - padX;
+        const maxRy = Math.min(cy, H - cy) - vh / 2 - padY;
+        const rx = Math.max(60, Math.min(W * 0.32, 480, maxRx));
+        const ry = Math.max(48, Math.min(H * 0.26, 280, maxRy));
+        const sx = vis.left + vw / 2;      // 起点：立绘中心的当前屏幕坐标（不是 root 的左上角）
+        const sy = vis.top + vh / 2;
+        const a0 = Math.atan2((sy - cy) / ry, (sx - cx) / rx);
+        const loops = 1.2;
+        const span = Math.max(4200, Math.min(9000, (opts && opts.span) || 6000));
+        const t0 = performance.now();
+        const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+        const point = (u) => {
+          if (u < 0.12) {                                  // 起飞：从原地插到椭圆上
+            const k = ease(u / 0.12);
+            const tx = cx + Math.cos(a0) * rx;
+            const ty = cy + Math.sin(a0) * ry;
+            return [sx + (tx - sx) * k, sy + (ty - sy) * k];
+          }
+          if (u > 0.88) {                                  // 回位：从椭圆插回原地
+            const k = ease((u - 0.88) / 0.12);
+            const ang = a0 + Math.PI * 2 * loops;
+            const fx = cx + Math.cos(ang) * rx;
+            const fy = cy + Math.sin(ang) * ry;
+            return [fx + (sx - fx) * k, fy + (sy - fy) * k];
+          }
+          const ang = a0 + ((u - 0.12) / 0.76) * Math.PI * 2 * loops;   // 巡航
+          return [cx + Math.cos(ang) * rx, cy + Math.sin(ang) * ry];
+        };
+        // 朝向：立绘本身是「面朝左上」的（扫帚穗拖在右后、柄尖朝左上），基准方向是「左」。
+        // dir = -1 向左飞：保持原样；dir = +1 向右飞：翻一次。镜像挂件（sprite 已被 scaleX(-1) 翻过）再乘回 m。
+        // 0.60.1：0.60.0 把基准当成朝右，写成了 scaleX(dir*m) —— 结果整圈都在倒着飞。
+        const m = st.classList.contains('srs-mirror') ? -1 : 1;
+        let dir = -1;
+        flyingRef.current = true;
+        setFlying(true);
+        setPoseState('fly');
+        playSfx('takeoff');
+        try {
+          window.__srsFlightLog = ['takeoff'].concat(window.__srsFlightLog || []).slice(0, 20);
+        } catch (error) { /* 探针失败不影响 */ }
+        const tick = (now) => {
+          const u = Math.min(1, Math.max(0, (now - t0) / span));
+          const [x, y] = point(u);
+          // 起降两段不倾斜：那时人还贴在角落里，6° 旋转会让扫把梢戳出屏幕
+          const ramp = Math.min(1, Math.max(0, (u - 0.08) / 0.05)) * Math.min(1, Math.max(0, (0.92 - u) / 0.05));
+          const tilt = Math.sin(u * Math.PI * 2 * loops) * 6 * ramp;
+          const nx = point(Math.min(1, u + 0.004))[0];
+          if (Math.abs(nx - x) > 0.8) dir = nx < x ? -1 : 1;   // 死区：接近垂直运动时不翻面
+          let dx = x - sx;
+          let dy = y - sy;
+          const el = stageRef.current || st;
+          const write = () => {
+            el.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) rotate('
+              + tilt.toFixed(1) + 'deg) scaleX(' + (-dir * m) + ')';
+          };
+          write();
+          // 视觉兜底：不论扫把多宽、倾角多大，都把真实矩形夹回屏内
+          const box = el.getBoundingClientRect();
+          let fixX = 0;
+          let fixY = 0;
+          if (box.right > W) fixX = W - box.right;
+          else if (box.left < 0) fixX = -box.left;
+          if (box.bottom > H) fixY = H - box.bottom;
+          else if (box.top < 0) fixY = -box.top;
+          if (fixX || fixY) {
+            dx += fixX;
+            dy += fixY;
+            write();
+          }
+          if (u >= 1) {                                     // 落地
+            flightRef.current = 0;
+            flyingRef.current = false;
+            setFlying(false);
+            el.style.transform = '';
+            playSfx('land');
+            // 落地别停在「骑帚站着」：fly 本身在自动站姿池里，落地时若自动池恰好轮到了 fly，
+            // 看起来就像「还在飞、只是不动了」。非固定模式下从池里另挑一张；固定成骑帚的仍回骑帚。
+            const home = cfgPoseRef.current;
+            setPose(!pinnedRef.current && home === 'fly'
+              ? pickAvoiding(STAND_POSES.filter((k) => k !== 'fly'), 'fly')
+              : home);
+            // 落地那一刻说一句：气泡在飞行期间是隐藏的（人飞走了，气泡留在角落会穿帮）
+            const flyLines = linesFor(cfgRef.current, 'fly') || [];
+            if (flyLines.length) say(flyLines[Math.floor(Math.random() * flyLines.length)]);
+            try {
+              window.__srsFlightLog = ['land:' + Math.round(performance.now() - t0)]
+                .concat(window.__srsFlightLog || []).slice(0, 20);
+            } catch (error) { /* 忽略 */ }
+            return;
+          }
+          flightRef.current = requestAnimationFrame(tick);
+        };
+        flightRef.current = requestAnimationFrame(tick);
+        return true;
+      }, [playSfx, say, setPose]);
+
+      // 卸载/热重载时把 rAF 停掉：否则旧实例的 loop 会继续改一个已经卸掉的 stage
+      React.useEffect(() => () => {
+        if (flightRef.current) cancelAnimationFrame(flightRef.current);
+        flightRef.current = 0;
+        flyingRef.current = false;
+      }, []);
+
       // 音效总开关关掉就停这一路；环境音景有独立开关，主人没关就继续放
       React.useEffect(() => {
         const snd = cfg.sound || {};
@@ -3505,6 +3867,14 @@ window.__ModuleLoader__.load({
       // 拖拽
       const onPointerDown = (e) => {
         if (e.button !== 0) return;
+        // 飞行中按下 = 立刻落地，不进入拖动：扫把还在空中时不该被拽着走。
+        // 0.60.3：0.60.2 之前这里还有一道 600ms 防抖（怕「连点第 3 下」把自己打下来），
+        // 但起飞是在 pointerup 里发生的，第 3 下的 pointerdown 必然排在起飞之前 ——
+        // 那道防抖只会让「飞着点一下想下来」在头 0.6 秒里完全没反应（压测 B2 抓到）。
+        if (flyingRef.current) {
+          stopFlight(true);
+          return;
+        }
         const el = rootRef.current;
         if (!el) return;
         // 记下按下的真实目标：setPointerCapture 之后 pointerup 的 target 会变成 root，
@@ -3595,6 +3965,7 @@ window.__ModuleLoader__.load({
       // 面板入口只有一处：右上角水晶球（.srs-gear）。点人物就能开菜单的话，
       // 想摸摸她看反应时总会误开面板（2026-11-17 主人定的交互）。
       const greetTimer = React.useRef(null);
+      const tapTimes = React.useRef([]);        // 3 秒内连点 3 下 = 骑帚飞一圈（与剑仙连点起飞同一套手感）
       const GREET_POSES = ['smile', 'smirk', 'think', 'reading', 'annoyed'];
       // 连点也要有反应：把上一句排掉再抽，否则 say() 的去重会让第二次点击"没反应"
       const pickOther = React.useCallback((kind) => {
@@ -3605,12 +3976,21 @@ window.__ModuleLoader__.load({
         return pool[Math.floor(Math.random() * pool.length)];
       }, [cfg]);
       const tapGreet = React.useCallback(() => {
+        if (flyingRef.current) { stopFlight(true); return; }   // 飞着被点：落地
+        const now = Date.now();
+        tapTimes.current = tapTimes.current.filter((t) => now - t < 3000);
+        tapTimes.current.push(now);
+        if (tapTimes.current.length >= 3) {                     // 连点 3 下：骑帚出去一圈
+          tapTimes.current = [];
+          startFlight();                                       // 台词由落地那句负责
+          return;
+        }
         napRef.current = false;        // 睡着了被点一下，先醒过来
         setPose(GREET_POSES[Math.floor(Math.random() * GREET_POSES.length)]);
         window.clearTimeout(greetTimer.current);
         greetTimer.current = window.setTimeout(() => setPose(cfgPoseRef.current), 2800);
         say(pickOther('ask'));
-      }, [cfg, say, pickOther]);
+      }, [cfg, say, pickOther, startFlight, stopFlight]);
 
       const wait = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
 
@@ -4142,6 +4522,11 @@ window.__ModuleLoader__.load({
             setWishes(list);
             saveWishes(list);
             say('拿回来了。');
+          }
+          // 骑帚飞一圈：先把面板收起（飞行轨迹会经过面板位置）
+          else if (act === 'fly-once') {
+            setPanelOpen(false);
+            startFlight();
           }
           // 人物姿态：固定某一张 / 回到自动
           else if (act === 'pose-auto') {
@@ -6364,6 +6749,11 @@ window.__ModuleLoader__.load({
               'data-act': 'pose-' + k,
               className: (cfg.posePin === k) ? 'on' : '',
             }, POSE_LABEL[k] + ((cfg.posePin === k) ? ' · 开' : '')))),
+          // 骑帚飞行动作（0.60.0）：姿态里的「骑帚」是静态立绘，这里才是真的飞起来
+          h('div', { className: 'srs-row2', style: { marginTop: '8px' } },
+            h('button', { className: 'p', 'data-act': 'fly-once' }, '骑帚飞一圈')),
+          h('div', { className: 'srs-note srs-note-s' },
+            '也可以连点她 3 下：抓稳扫把绕屏飞一圈再落回原位；飞着点一下就提前下来。'),
           h('div', { className: 'srs-note srs-note-s' },
             posePinned ? '固定在这一张：闲置不再换姿势、不发呆、不睡着；抽牌与播报仍会临时换一下，结束后回这一张。'
               : '自动：站姿在' + STAND_POSES.length + '张之间每隔几分钟慢慢换，另外还会小动一下、发呆、打盹；想定格就点上面任意一张。')),
@@ -6824,6 +7214,7 @@ window.__ModuleLoader__.load({
       return h('div', {
         ref: rootRef,
         className: 'srs-root' + (dragging ? ' srs-dragging' : '') + (cfg.onlyPanel ? ' srs-orb-only' : '')
+          + (flying ? ' srs-flying' : '')
           + (leftSide ? ' srs-left' : ''),
         style: Object.assign({
           position: 'fixed',
@@ -6839,6 +7230,7 @@ window.__ModuleLoader__.load({
       panel,
       gearEl,
       h('div', {
+          ref: stageRef,
           className: 'srs-stage'
             // 2026-11-18：原来只给 idle-a / idle-b 挂呼吸，其余姿势是僵图。
             // 自动模式会在 13 张站姿之间轮转，站姿若不动反而更假 —— 改成除打盹外全部常驻呼吸，
